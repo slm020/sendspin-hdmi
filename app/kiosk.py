@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Start the HDMI kiosk: sway (Wayland) + Chromium full screen on the now-playing page."""
+import glob
 import os
 import shlex
 import shutil
@@ -69,8 +70,23 @@ exec {browser}
                 os.unlink(os.path.join(xdg, name))
             except OSError:
                 pass
+    renderer = os.environ.get("WLR_RENDERER")
+    if not renderer:
+        # The GPU render node (/dev/dri/renderD*) must be readable for gles2. In an
+        # unprivileged LXC that needs mode 0666 on the HOST node, and host scripts or
+        # udev rules can reset it to 0660. Without it sway dies at EGL init, the unit
+        # crash-loops and the host's text console shows on the screen. Fall back to
+        # software rendering (pixman) so the screen keeps working, and say so loudly.
+        nodes = glob.glob("/dev/dri/renderD*")
+        if any(os.access(n, os.R_OK | os.W_OK) for n in nodes):
+            renderer = "gles2"
+        else:
+            renderer = "pixman"
+            print("kiosk: WARNING no usable /dev/dri/renderD* (%s): using software "
+                  "rendering. Fix: chmod 0666 the render node on the host."
+                  % (", ".join(nodes) or "none found"), flush=True)
     env = dict(os.environ, XDG_RUNTIME_DIR=xdg, LIBSEAT_BACKEND="noop",
-               WLR_BACKENDS="drm", WLR_RENDERER=os.environ.get("WLR_RENDERER", "gles2"), HOME="/root")
+               WLR_BACKENDS="drm", WLR_RENDERER=renderer, HOME="/root")
     # Atomic KMS commits on Intel HDMI can fail with EBUSY when the receiver/projector
     # renegotiates; wlroots then never schedules another frame and the picture freezes.
     # The legacy KMS path doesn't hit this. Set WLR_DRM_NO_ATOMIC=0 in the unit to undo.
