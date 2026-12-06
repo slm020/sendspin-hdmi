@@ -105,7 +105,8 @@ class Mpv:
         return names[0] if names else None
 
     async def ensure(self):
-        if self.proc and self.proc.returncode is None and self.writer and not self.writer.is_closing():
+        if (self.proc and self.proc.returncode is None and self.writer and not self.writer.is_closing()
+                and status["mpv"]):   # status["mpv"] is False once the reader task has died
             return True
         await self.close()
         disp = self.display()
@@ -128,7 +129,7 @@ class Mpv:
                 break
             await asyncio.sleep(0.1)
         try:
-            self.reader, self.writer = await asyncio.open_unix_connection(SOCK)
+            self.reader, self.writer = await asyncio.open_unix_connection(SOCK, limit=32 * 1024 * 1024)
         except OSError as exc:
             status["note"] = f"mpv did not start: {exc!r}"
             await self.close()
@@ -144,14 +145,17 @@ class Mpv:
                 line = await self.reader.readline()
                 if not line:
                     break
-                msg = json.loads(line)
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue   # one odd line must not kill the reader
                 rid = msg.get("request_id")
                 if rid in self.waiting:
                     self.waiting.pop(rid).set_result(msg)
                 elif "event" in msg:
                     self.events.put_nowait(msg)
-        except Exception:
-            pass
+        except Exception as exc:
+            print("video: mpv reader died:", repr(exc), flush=True)
         status["mpv"] = False
 
     async def cmd(self, *args):
