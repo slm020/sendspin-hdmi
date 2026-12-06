@@ -228,6 +228,8 @@ class Video:
     def cfg(self):
         return self.get_cfg()["video"]
 
+    sync_run = 0
+
     def offset(self):
         return float(self.cfg.get("offset_ms") or 0) / 1000.0
 
@@ -456,7 +458,12 @@ class Video:
         elif key in ("sync_up", "sync_down"):
             # up = picture earlier (it was behind the sound), down = picture later
             cfg = self.get_cfg()
-            d = 50 if key == "sync_up" else -50
+            # keep holding and the steps grow (50, 50, 50, 150, 150, 400 ms ...) for multi-second fixes
+            now_t = time.time()
+            self.sync_run = (self.sync_run + 1) if now_t - getattr(self, "sync_at", 0) < 1.5 else 0
+            self.sync_at = now_t
+            step = 50 if self.sync_run < 3 else 150 if self.sync_run < 6 else 400
+            d = step if key == "sync_up" else -step
             cfg["video"]["offset_ms"] = int(cfg["video"].get("offset_ms") or 0) + d
             conf.save(cfg)
             msg = f"Picture sync {cfg['video']['offset_ms'] / 1000:+.2f} s"
