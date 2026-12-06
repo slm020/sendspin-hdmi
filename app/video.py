@@ -214,7 +214,7 @@ class Video:
         self.gone_since = None
         self.stopped_at = 0.0     # a deliberate stop: no grace, clear the screen at once
         self.started_at = 0.0
-        self.inserted = None
+        self.paused = None         # (file name, position, time) of the last pause by the remote
         self.first = None          # (file name, time): play this one next (a just-downloaded request)
         self.caption_for = None   # (url, mpv generation) the caption was drawn for
         self.logo_at = 0.0
@@ -406,6 +406,17 @@ class Video:
             if not (self.cfg.get("enabled", True) and self.cfg.get("library_url")):
                 return {"ok": False, "error": "video library not set"}
             self.started_at = time.time()
+            p, self.paused = self.paused, None
+            base = self.load_shuffle().get("base") or ""
+            if p and time.time() - p[2] < 3 * 3600 and base:
+                # paused so long that Music Assistant let the stream go idle: carry on where it was
+                self.first = (p[0], time.time())
+                self.inserted = p[0]
+                r = await self.start(solo=True)
+                if p[1] > 5:
+                    await asyncio.sleep(1.5)
+                    await c.call("player_queues/seek", queue_id=self.queue_id, position=int(p[1]))
+                return {**r, "did": f"resume {p[0]} at {int(p[1])} s"}
             r = await self.start(solo=True)
             return {**r, "did": "start videos"}
         if key == "swap":
@@ -413,8 +424,13 @@ class Video:
         if key in ("playpause", "ok", "play", "pause"):
             await c.call("player_queues/play_pause", queue_id=qid)
             msg = "Pause" if n.get("status") == "Playing" else "Play"
+            base = self.load_shuffle().get("base") or ""
+            url = n.get("url") or ""
+            self.paused = ((urllib.parse.unquote(url[len(base):]), pos, time.time())
+                           if msg == "Pause" and base and url.startswith(base) else None)
         elif key in ("stop", "back"):
             self.stopped_at = time.time()
+            self.paused = None
             await c.call("player_queues/stop", queue_id=qid)
             msg = ""
         elif key in ("next", "right"):
@@ -698,6 +714,18 @@ class Video:
         return {"ok": True, "queue_id": self.queue_id, "first": upcoming[0], "resume_at": int(pos),
                 "left_in_shuffle": len(order) - i}
 
+    @property
+    def inserted(self):
+        """A video played out of turn (request / resume): not a step in the shuffle. Kept in the
+        state file so a restart of this service doesn't forget it."""
+        return self.load_shuffle().get("inserted")
+
+    @inserted.setter
+    def inserted(self, name):
+        st = self.load_shuffle()
+        st["inserted"] = name
+        self.save_shuffle(st)
+
     async def play_name(self, name):
         """Play this file now (e.g. a video just downloaded on request): it is slotted in and
         starts at once; the genre and the shuffle carry on unchanged after it. If the videos
@@ -733,7 +761,7 @@ class Video:
                     continue
                 name = urllib.parse.unquote(url[len(base):])
                 order = st["order"]
-                if name not in order or name == self.inserted:
+                if name not in order or name == st.get("inserted"):
                     continue
                 i = order.index(name)
                 pos = n["position"] / 1e6
