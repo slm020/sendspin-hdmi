@@ -50,6 +50,9 @@ DEFAULTS = {
         "enabled": True,      # show video files MA plays on this player full screen, in step
         "library_url": "",    # web folder with the videos (nginx autoindex), for the shuffle
         "offset_ms": 0, "caption": True, "clock": True, "name": "", "logo_text": "",       # + shows the picture earlier, - later (remote: up/down)
+        # optional, for the /mv page's "Watch" on tablets: Jellyfin that has the same files
+        # in a Music Videos library makes a 720p stream of them (on its GPU)
+        "jellyfin_url": "", "jellyfin_key": "",
     },
     "web": {
         "port": 8080,
@@ -57,7 +60,7 @@ DEFAULTS = {
     },
 }
 
-SECRET_KEYS = {("ma", "token"), ("web", "password_hash")}
+SECRET_KEYS = {("ma", "token"), ("web", "password_hash"), ("video", "jellyfin_key")}
 
 
 def _merge(base, over):

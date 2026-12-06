@@ -24,6 +24,7 @@ from dbus_next.aio import MessageBus
 
 import config as conf
 import ma_source
+import mvweb
 import video as video_mode
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -167,6 +168,7 @@ async def api_art(req):
 
 # ---------------------------------------------------------------- remote + video (no auth, LAN)
 VIDEO = None
+MV = mvweb.MusicVideosWeb(lambda: CFG, lambda: VIDEO)
 
 
 async def api_remote(req):
@@ -472,6 +474,7 @@ def main():
         web.post("/api/hooks/test", api_hooks_test),
         web.get("/api/status", api_status),
         web.post("/api/restart", api_restart),
+        *MV.routes(STATIC),
         web.static("/static", STATIC),
     ])
     app.on_startup.append(on_start)

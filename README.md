@@ -102,6 +102,24 @@ with it, and the box shows the picture full screen in mpv with a caption, a cloc
 - **Black bars** baked into a video are found once by `cropscan.py` (needs ffmpeg) and cropped away.
 - New and deleted files are picked up when the queue runs low; nothing polls the library.
 
+### Music videos on tablets: `/mv`
+
+Open `http://<box>:8080/mv` on a tablet or phone (or show it in a Home Assistant webpage card, a
+panel view works best).
+
+- Browse the videos by genre, search, and tap one to play it. Tap the shown genre again to shuffle it.
+- Buttons: previous, -10 s, play/pause, +10 s, next, stop.
+- **Speaker here:** pick the speaker next to this screen (remembered on the device, or add
+  `?room=<Music Assistant speaker name>` to the address). Starting videos from the page then brings it in,
+  and its button adds or removes it.
+- **Watch:** the tablet shows the video full screen, muted, kept in step with the music (the sound stays
+  on the speakers). `+ sync` / `− sync` move the picture in 20 ms steps, saved per speaker.
+- Watch needs Jellyfin with the same files in a Music Videos library: set `video.jellyfin_url` and
+  `video.jellyfin_key` in the settings file. Jellyfin makes a 720p H.264 stream (on its GPU if it has one),
+  so tablets never have to play 4K or AV1. The box passes on only the stream and poster pictures, never
+  the rest of the Jellyfin API, and stops the stream when the tablet's screen goes off.
+- hls.js (Apache-2.0) is bundled in `app/static/hls.min.js`.
+
 ## Good to know
 
 - **Groups:** like any Music Assistant player, it joins its saved groups when the group starts playing. If the player restarts in the middle of a song, it rejoins the next time the group starts.

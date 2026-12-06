@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Music videos</title>
+<style>
+  :root { --bg:#111418; --card:#1c2027; --line:#2a3039; --text:#eef1f5; --dim:#97a0ad; --accent:#ff4fa3; --accent2:#8a5cff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; }
+  header { position:sticky; top:0; z-index:5; background:linear-gradient(180deg,var(--bg) 85%,transparent); padding:12px 14px 6px; }
+  .now { display:flex; align-items:center; gap:12px; background:var(--card); border-radius:16px; padding:10px 12px; }
+  .now img { width:96px; height:54px; object-fit:cover; border-radius:8px; background:#000; flex:none; }
+  .now .meta { flex:1; min-width:0; }
+  .now .t { font-weight:650; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .now .a { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { height:4px; background:var(--line); border-radius:2px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+  .ctl { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .ctl button { background:var(--card); border-radius:12px; min-width:52px; height:48px; padding:0 12px; font-size:20px; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .ctl button.txt { font-size:15px; font-weight:600; }
+  .ctl button.big { background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+  .ctl button.on { outline:2px solid var(--accent); }
+  .ctl .sp { flex:1; }
+  #room { background:var(--card); color:var(--dim); border:0; border-radius:12px; height:48px; padding:0 8px; font:inherit; max-width:170px; }
+  .genres { display:flex; gap:8px; overflow-x:auto; padding:10px 0 4px; scrollbar-width:none; }
+  .genres button { flex:none; background:var(--card); border-radius:999px; padding:8px 14px; font-weight:600; color:var(--dim); }
+  .genres button.sel { color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+  .genres button.cur::after { content:" ●"; color:var(--accent); font-size:11px; vertical-align:middle; }
+  .genres button.sel.cur::after { color:#fff; }
+  .search { width:100%; margin-top:6px; background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:12px; padding:10px 12px; font:inherit; }
+  main { padding:6px 14px 30px; display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .v { background:var(--card); border-radius:12px; overflow:hidden; text-align:left; padding:0; display:flex; flex-direction:column; }
+  .v .im { aspect-ratio:16/9; background:#000 center/cover no-repeat; position:relative; }
+  .v.playing .im::after { content:"▶ Playing"; position:absolute; left:6px; bottom:6px; font-size:12px; font-weight:700; background:var(--accent); padding:2px 7px; border-radius:6px; }
+  .v .tx { padding:7px 9px 9px; }
+  .v .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .v .a { color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .msg { color:var(--dim); padding:20px; grid-column:1/-1; text-align:center; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#000c; padding:9px 16px; border-radius:999px; opacity:0; transition:opacity .3s; z-index:30; pointer-events:none; }
+  #toast.show { opacity:1; }
+  /* watch */
+  #watch { position:fixed; inset:0; background:#000; z-index:20; display:none; }
+  #watch.open { display:block; }
+  #watch video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #wbar { position:absolute; left:0; right:0; bottom:0; padding:14px; background:linear-gradient(0deg,#000d,transparent); transition:opacity .4s; }
+  #watch.hide #wbar, #watch.hide #wtop { opacity:0; pointer-events:none; }
+  #wtop { position:absolute; left:0; right:0; top:0; padding:14px; display:flex; gap:10px; align-items:center; background:linear-gradient(180deg,#000c,transparent); transition:opacity .4s; }
+  #wtop .t { flex:1; font-weight:650; font-size:18px; text-shadow:0 1px 3px #000; }
+  #wtop button, #wbar button { background:#ffffff26; }
+  body.watching header, body.watching main { display:none; }
+  #wnote { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:18px; pointer-events:none; }
+  #sync { font-variant-numeric:tabular-nums; font-size:14px; color:var(--dim); min-width:88px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="now">
+    <img id="nimg" alt="">
+    <div class="meta">
+      <div class="t" id="nt">Nothing playing</div>
+      <div class="a" id="na">Tap a video to play it</div>
+      <div class="bar"><i id="nbar"></i></div>
+    </div>
+  </div>
+  <div class="ctl" id="ctl">
+    <button data-k="prev" title="Previous / start">⏮</button>
+    <button data-k="rw" title="Back 10 s">⏪</button>
+    <button data-k="ok" title="Play / pause" id="pp">⏯</button>
+    <button data-k="ff" title="Forward 10 s">⏩</button>
+    <button data-k="next" title="Next">⏭</button>
+    <button data-k="back" title="Stop">⏹</button>
+    <span class="sp"></span>
+    <button class="txt" id="spk" style="display:none"></button>
+    <select id="room" class="txt" title="The speaker by this screen"></select>
+    <button class="txt big" id="watchBtn">📺 Watch</button>
+  </div>
+  <div class="genres" id="genres"></div>
+  <input class="search" id="q" type="search" placeholder="Search videos" autocomplete="off">
+</header>
+<main id="list"><div class="msg">Loading…</div></main>
+<div id="toast"></div>
+
+<div id="watch">
+  <video id="vid" muted playsinline disablepictureinpicture></video>
+  <div id="wnote"></div>
+  <div id="wtop"><div class="t" id="wt"></div><button class="txt" id="wclose" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button></div>
+  <div id="wbar"><div class="ctl" style="margin:0">
+    <button data-k="prev">⏮</button><button data-k="rw">⏪</button><button data-k="ok">⏯</button>
+    <button data-k="ff">⏩</button><button data-k="next">⏭</button>
+    <span class="sp"></span>
+    <button class="txt" id="sdn" title="Picture later">− sync</button>
+    <span id="sync"></span>
+    <button class="txt" id="sup" title="Picture earlier">+ sync</button>
+  </div></div>
+</div>
+
+<script src="/static/hls.min.js"></script>
+<script>
+"use strict";
+// The speaker by this screen (?room=<Music Assistant speaker name>, or picked in the list and
+// remembered on this device). Starting videos from here brings it in, the speaker button
+// joins/leaves it, and the picture sync offset is saved per room.
+const P = new URLSearchParams(location.search);
+const ROOM = P.get("room") || localStorage.getItem("mv-room") || "";
+const OFFKEY = "mv-sync:" + (ROOM || "default");
+const $ = id => document.getElementById(id);
+let now = {}, lib = null, viewGenre = null, toastT = 0;
+
+function split(name) {
+  const base = name.replace(/\.[^.]+$/, "");
+  const i = base.indexOf(" - ");
+  return i > 0 ? { artist: base.slice(0, i), title: base.slice(i + 3) } : { artist: "", title: base };
+}
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 1800); }
+async function post(url) {
+  try { const r = await fetch(url, { method: "POST" }); const j = await r.json(); if (j.ok === false) toast(j.error || "Failed"); return j; }
+  catch (e) { toast("Box not reachable"); return {}; }
+}
+function poster(item) { return item ? "/mv/poster/" + item : ""; }
+
+// ------------------------------------------------------------ now playing (+ clock to the box)
+let clk = [];          // samples [rtt, boxMinusLocal]
+let clockOff = 0;      // box time - local time (s)
+let anchor = null;     // {pos, t (box time), playing}
+async function pollNow() {
+  const t0 = Date.now();
+  let j;
+  try { j = await (await fetch("/api/mv/now", { cache: "no-store" })).json(); } catch (e) { return; }
+  const t1 = Date.now();
+  clk.push([t1 - t0, j.t - (t0 + t1) / 2000]);
+  if (clk.length > 12) clk.shift();
+  clockOff = clk.reduce((a, b) => (b[0] < a[0] ? b : a))[1];   // least-delayed reply wins
+  now = j;
+  anchor = j.active ? { pos: j.pos, t: j.t, playing: j.playing, item: j.item, name: j.name } : null;
+  drawNow();
+}
+function soundPos() {              // where the music is now (s), on the box's timeline
+  if (!anchor) return null;
+  if (!anchor.playing) return anchor.pos;
+  return anchor.pos + (Date.now() / 1000 + clockOff - anchor.t);
+}
+function drawNow() {
+  if (now.active) {
+    const s = split(now.name);
+    $("nt").textContent = s.title; $("na").textContent = (s.artist || "") + (now.genre && now.genre !== "All" ? "  ·  " + now.genre : "");
+    $("nimg").src = poster(now.item); $("nimg").style.visibility = now.item ? "visible" : "hidden";
+    $("nbar").style.width = now.length ? Math.min(100, 100 * soundPos() / now.length) + "%" : "0";
+    $("wt").textContent = (s.artist ? s.artist + " – " : "") + s.title;
+  } else {
+    $("nt").textContent = "Nothing playing"; $("na").textContent = "Tap a video to play it";
+    $("nimg").style.visibility = "hidden"; $("nbar").style.width = "0"; $("wt").textContent = "";
+  }
+  if (ROOM) {
+    const inn = (now.members || []).some(m => m.toLowerCase() === ROOM.toLowerCase());
+    $("spk").style.display = "";
+    $("spk").textContent = (inn ? "🔊 " : "🔈 ") + ROOM.replace(/ speaker$/i, "");
+    $("spk").classList.toggle("on", inn);
+    $("spk").dataset.in = inn ? "1" : "0";
+  }
+  $("watchBtn").style.display = now.watch === false ? "none" : "";
+  document.querySelectorAll(".v").forEach(e => e.classList.toggle("playing", now.active && e.dataset.name === now.name));
+}
+
+// ------------------------------------------------------------ library
+async function loadLib(genre) {
+  let j;
+  try { j = await (await fetch("/api/mv/library" + (genre ? "?genre=" + encodeURIComponent(genre) : ""))).json(); }
+  catch (e) { $("list").innerHTML = '<div class="msg">Box not reachable</div>'; return; }
+  if (!j.ok) { $("list").innerHTML = '<div class="msg">' + (j.error || "Error") + "</div>"; return; }
+  lib = j; viewGenre = j.genre;
+  drawGenres(); drawList();
+}
+function drawGenres() {
+  const g = $("genres"); g.innerHTML = "";
+  for (const name of lib.genres) {
+    const b = document.createElement("button");
+    b.textContent = name === "All" ? "All" : name;
+    b.className = (name === viewGenre ? "sel " : "") + (name === lib.current ? "cur" : "");
+    b.onclick = async () => {
+      if (name === viewGenre) {               // tapping the shown genre again plays from it
+        const r = await post("/api/mv/genre?name=" + encodeURIComponent(name));
+        if (r.ok) { toast(name === "All" ? "Shuffling all videos" : "Shuffling " + name); lib.current = name; drawGenres(); }
+        if (r.ok && !now.active) await play("");
+        return;
+      }
+      await loadLib(name);
+    };
+    g.appendChild(b);
+  }
+  $("q").placeholder = viewGenre === lib.current ? "Search videos (tap the genre again to shuffle it)" : "Search · tap " + viewGenre + " again to shuffle it";
+}
+function drawList() {
+  const q = $("q").value.trim().toLowerCase();
+  const L = $("list"); L.innerHTML = "";
+  const vids = lib.videos.filter(v => !q || v.name.toLowerCase().includes(q));
+  if (!vids.length) { L.innerHTML = '<div class="msg">No videos</div>'; return; }
+  const frag = document.createDocumentFragment();
+  for (const v of vids) {
+    const s = split(v.name);
+    const b = document.createElement("button");
+    b.className = "v"; b.dataset.name = v.name;
+    b.innerHTML = '<div class="im"></div><div class="tx"><div class="t"></div><div class="a"></div></div>';
+    b.querySelector(".t").textContent = s.title; b.querySelector(".a").textContent = s.artist;
+    if (v.item) b.querySelector(".im").dataset.bg = poster(v.item);
+    b.onclick = () => play(v.name);
+    frag.appendChild(b);
+  }
+  L.appendChild(frag);
+  lazy();
+  drawNow();
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.style.backgroundImage = "url('" + e.target.dataset.bg + "')"; io.unobserve(e.target); }
+}), { rootMargin: "300px" }) : null;
+function lazy() { document.querySelectorAll(".im[data-bg]").forEach(e => io ? io.observe(e) : (e.style.backgroundImage = "url('" + e.dataset.bg + "')")); }
+$("q").oninput = () => lib && drawList();
+
+async function play(name) {
+  const wasOn = now.active;
+  toast(name ? "Playing " + split(name).title : "Starting music videos");
+  const join = !wasOn && ROOM ? "&join=" + encodeURIComponent(ROOM) : "";
+  await post("/api/mv/play?name=" + encodeURIComponent(name) + join);
+  setTimeout(pollNow, 800);
+}
+
+// ------------------------------------------------------------ buttons
+document.querySelectorAll("[data-k]").forEach(b => b.onclick = async e => {
+  e.stopPropagation(); poke();
+  if (b.dataset.k === "ok" && !now.active) { await play(""); return; }
+  const r = await post("/api/remote/" + b.dataset.k);
+  if (r.did) toast(r.did);
+  setTimeout(pollNow, 400);
+});
+$("spk").onclick = async () => {
+  const on = $("spk").dataset.in !== "1";
+  if (on && !now.active) { await play(""); return; }
+  await post("/api/mv/join?player=" + encodeURIComponent(ROOM) + "&on=" + (on ? 1 : 0));
+  toast(on ? ROOM + " joined" : ROOM + " left");
+  setTimeout(pollNow, 800);
+};
+
+// ------------------------------------------------------------ watch: the picture follows the music
+const V = $("vid");
+const SID = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, "0")).join("");
+let hls = null, loaded = null, watching = false, ready = false, lastSeek = 0, seekLead = 1.5, seekT = 0;
+let gone = 0, hideT = 0, timer = 0;
+const SEEK_OVER = 0.3, FINE = 0.01, GAIN = 0.4, MAX_RATE = 0.08;
+function userOff() { return (parseInt(localStorage.getItem(OFFKEY) || "0", 10) || 0) / 1000; }
+function showSync() { const ms = Math.round(userOff() * 1000); $("sync").textContent = "Sync " + (ms > 0 ? "+" : "") + (ms / 1000).toFixed(2) + " s"; }
+function nudge(d) { localStorage.setItem(OFFKEY, String(Math.round(userOff() * 1000) + d)); showSync(); poke(); }
+$("sup").onclick = e => { e.stopPropagation(); nudge(20); };
+$("sdn").onclick = e => { e.stopPropagation(); nudge(-20); };
+function poke() { $("watch").classList.remove("hide"); clearTimeout(hideT); hideT = setTimeout(() => $("watch").classList.add("hide"), 4000); }
+$("watch").onclick = poke;
+
+function note(t) { $("wnote").textContent = t || ""; }
+function unload() {
+  if (hls) { hls.destroy(); hls = null; }
+  V.removeAttribute("src"); try { V.load(); } catch (e) {}
+  if (loaded) navigator.sendBeacon("/api/mv/stop?sid=" + SID);
+  loaded = null; ready = false;
+}
+function load(item, start) {
+  unload();
+  loaded = item; ready = false; seekT = performance.now();
+  const url = "/mv/v/" + item + "/master.m3u8?sid=" + SID;
+  note("");
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({ startPosition: start, maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 10,
+                    manifestLoadingMaxRetry: 4, fragLoadingMaxRetry: 6 });
+    hls.loadSource(url); hls.attachMedia(V);
+    hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { console.warn("hls", d); setTimeout(() => { if (watching && loaded === item) { loaded = null; } }, 2000); } });
+  } else {
+    V.src = url;
+    V.addEventListener("loadedmetadata", () => { V.currentTime = start; }, { once: true });
+  }
+}
+V.addEventListener("seeked", () => { if (seekT) { const d = (performance.now() - seekT) / 1000; seekLead = Math.min(3, Math.max(0.6, 0.7 * seekLead + 0.3 * (d + 0.3))); seekT = 0; } });
+function seek(to) { lastSeek = performance.now(); seekT = performance.now(); V.pause(); V.currentTime = to; }
+
+function step() {
+  if (!watching) return;
+  const pos = soundPos();
+  if (pos === null || !anchor.item) {
+    // between two videos the music briefly reports nothing: hold the last picture a moment
+    if (!gone) gone = performance.now();
+    if (performance.now() - gone > 3500) {
+      if (loaded) unload();
+      note(anchor && !anchor.item ? "This video isn't in Jellyfin yet" : "Nothing playing · tap a video or ⏯");
+    }
+    return;
+  }
+  gone = 0;
+  const target = pos + userOff();
+  if (anchor.item !== loaded) { load(anchor.item, Math.max(0, target + seekLead)); return; }
+  if (!ready) { if (V.readyState >= 2) ready = true; else return; }
+  const err = V.currentTime - target;     // + picture ahead of the sound
+  if (!anchor.playing) {
+    if (!V.paused) V.pause();
+    if (Math.abs(err) > 0.15 && !V.seeking) seek(target);
+    return;
+  }
+  if (V.seeking) return;
+  if (Math.abs(err) > SEEK_OVER) {
+    if (err > 0 && err < 2.5) { if (!V.paused) V.pause(); return; }   // ahead: wait for the sound
+    if (performance.now() - lastSeek > 2500) seek(target + seekLead);
+    return;
+  }
+  if (V.paused) { if (err > 0.02) return; V.play().catch(() => {}); }
+  const rate = Math.abs(err) < FINE ? 1 : 1 - Math.max(-MAX_RATE, Math.min(MAX_RATE, err * GAIN));
+  if (Math.abs(rate - V.playbackRate) > 0.002) V.playbackRate = rate;
+}
+
+async function openWatch() {
+  watching = true; document.body.classList.add("watching"); $("watch").classList.add("open"); showSync(); poke();
+  const el = document.documentElement;
+  try { await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen()); } catch (e) {}
+  try { screen.orientation && screen.orientation.lock && await screen.orientation.lock("landscape"); } catch (e) {}
+  if (!timer) timer = setInterval(step, 200);
+}
+function closeWatch() {
+  watching = false; document.body.classList.remove("watching"); $("watch").classList.remove("open"); unload(); note("");
+  clearInterval(timer); timer = 0;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$("watchBtn").onclick = openWatch;
+$("wclose").onclick = e => { e.stopPropagation(); closeWatch(); };
+// tablet screen off / page hidden: end the stream so Jellyfin stops transcoding
+document.addEventListener("visibilitychange", () => { if (document.hidden && loaded) unload(); });
+addEventListener("pagehide", unload);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && watching) {/* stay open in the page */} });
+
+// ------------------------------------------------------------ speaker picker
+(async () => {
+  const sel = $("room");
+  let j = {};
+  try { j = await (await fetch("/api/mv/speakers")).json(); } catch (e) {}
+  const opts = [["", ROOM ? "No speaker" : "Speaker here…"]].concat((j.speakers || []).map(n => [n, n]));
+  if (ROOM && !(j.speakers || []).includes(ROOM)) opts.push([ROOM, ROOM]);
+  for (const [v, t] of opts) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+  sel.value = ROOM;
+  if (P.get("room")) sel.style.display = "none";
+  sel.onchange = () => { localStorage.setItem("mv-room", sel.value); location.reload(); };
+})();
+
+// ------------------------------------------------------------ report how the sync is doing
+let errs = [];
+setInterval(() => {
+  if (!watching || !anchor || !ready || document.hidden) return;
+  errs.push(V.currentTime - soundPos() - userOff());
+}, 500);
+setInterval(() => {
+  if (!watching || !errs.length) return;
+  const a = errs.map(Math.abs).sort((x, y) => x - y);
+  const q = V.getVideoPlaybackQuality ? V.getVideoPlaybackQuality() : {};
+  fetch("/api/mv/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    room: ROOM || "?", n: a.length, median_ms: Math.round(a[a.length >> 1] * 1000), p90_ms: Math.round(a[Math.floor(a.length * 0.9)] * 1000),
+    last_ms: Math.round(errs[errs.length - 1] * 1000), rate: V.playbackRate, lead: +seekLead.toFixed(2), size: V.videoWidth + "x" + V.videoHeight,
+    dropped: q.droppedVideoFrames || 0, frames: q.totalVideoFrames || 0, rtt_ms: Math.round(Math.min(...clk.map(c => c[0]))), offset_ms: Math.round(userOff() * 1000),
+    video: anchor.name, ua: navigator.userAgent.slice(0, 120) }) }).catch(() => {});
+  errs = [];
+}, 5000);
+
+// ------------------------------------------------------------ go
+pollNow();
+setInterval(() => { if (!document.hidden) pollNow(); }, 1000);
+setInterval(() => { if (!document.hidden && !watching) loadLib(viewGenre); }, 300000);   // new videos
+loadLib(null);
+</script>
+</body>
+</html>
