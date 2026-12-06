@@ -250,8 +250,21 @@ const SEEK_OVER = 0.3, FINE = 0.01, GAIN = 0.4, MAX_RATE = 0.08;
 function userOff() { return (parseInt(localStorage.getItem(OFFKEY) || "0", 10) || 0) / 1000; }
 function showSync() { const ms = Math.round(userOff() * 1000); $("sync").textContent = "Sync " + (ms > 0 ? "+" : "") + (ms / 1000).toFixed(2) + " s"; }
 function nudge(d) { localStorage.setItem(OFFKEY, String(Math.round(userOff() * 1000) + d)); showSync(); poke(); }
-$("sup").onclick = e => { e.stopPropagation(); nudge(20); };
-$("sdn").onclick = e => { e.stopPropagation(); nudge(-20); };
+// tap = 20 ms; hold = repeats and speeds up (20 ms, then 100 ms, then 500 ms steps) for big corrections
+function holdNudge(btn, sign) {
+  let t0 = 0, tm = 0;
+  const tick = () => {
+    const held = performance.now() - t0;
+    nudge(sign * (held < 700 ? 20 : held < 2000 ? 100 : 500));
+    tm = setTimeout(tick, held < 700 ? 120 : 150);
+  };
+  const stop = () => { clearTimeout(tm); tm = 0; };
+  btn.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); t0 = performance.now(); nudge(sign * 20); tm = setTimeout(tick, 500); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => btn.addEventListener(ev, stop));
+  btn.addEventListener("click", e => e.stopPropagation());
+  btn.addEventListener("contextmenu", e => e.preventDefault());
+}
+holdNudge($("sup"), 1); holdNudge($("sdn"), -1);
 function poke() { $("watch").classList.remove("hide"); clearTimeout(hideT); hideT = setTimeout(() => $("watch").classList.add("hide"), 4000); }
 $("watch").onclick = poke;
 
