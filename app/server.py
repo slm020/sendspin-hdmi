@@ -187,6 +187,14 @@ async def api_video_start(req):
         return web.json_response({"ok": False, "error": str(exc)}, status=500)
 
 
+async def api_video_play(req):
+    """Play one video now by file name (?name=Artist - Title.mkv), then carry on shuffling."""
+    try:
+        return web.json_response(await VIDEO.play_name(req.query.get("name") or ""))
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
+
 async def api_tv_screen(req):
     """The TV reports whether this box's input is on screen (?on=1|0)."""
     return web.json_response(await VIDEO.tv_screen(req.query.get("on") == "1"))
@@ -450,6 +458,7 @@ def main():
         web.get("/api/remote/{key}", api_remote),
         web.post("/api/remote/{key}", api_remote),
         web.post("/api/video/start", api_video_start),
+        web.post("/api/video/play", api_video_play),
         web.post("/api/tv/screen", api_tv_screen),
         web.get("/api/video/status", api_video_status),
         web.get("/settings", page_settings),

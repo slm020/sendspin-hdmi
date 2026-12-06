@@ -214,6 +214,8 @@ class Video:
         self.gone_since = None
         self.stopped_at = 0.0     # a deliberate stop: no grace, clear the screen at once
         self.started_at = 0.0
+        self.inserted = None
+        self.first = None          # (file name, time): play this one next (a just-downloaded request)
         self.caption_for = None   # (url, mpv generation) the caption was drawn for
         self.logo_at = 0.0
 
@@ -605,18 +607,23 @@ class Video:
     def genre(self):
         return self.load_shuffle().get("genre") or ALL
 
-    async def set_genre(self, step):
-        """Up/Down: next/previous genre, and jump straight to a video from it (speakers stay)."""
-        gs = await self.genres()
+    def switch_genre(self, new):
+        """Make `new` the current genre, keeping each genre's own place in its shuffle."""
         st = self.load_shuffle()
         old = st.get("genre") or ALL
-        new = gs[(gs.index(old) + step) % len(gs)] if old in gs else ALL
         saved = st.setdefault("genres", {})
         saved[old] = {"order": st.get("order", []), "i": st.get("i", 0)}
         nxt = saved.get(new, {})
         st.update(genre=new, order=nxt.get("order", []), i=nxt.get("i", 0), pos=0)
         self.save_shuffle(st)
         print("video: genre", old, "->", new, flush=True)
+
+    async def set_genre(self, step):
+        """Up/Down: next/previous genre, and jump straight to a video from it (speakers stay)."""
+        gs = await self.genres()
+        old = self.genre
+        new = gs[(gs.index(old) + step) % len(gs)] if old in gs else ALL
+        self.switch_genre(new)
         r = await self.start()
         await self.mpv.osd(f"{new}  ({r.get('left_in_shuffle', 0)} to go)" if new != ALL else "All videos")
         return {**r, "did": "genre " + new}
@@ -662,6 +669,10 @@ class Video:
         if fresh or i >= len(order):
             random.shuffle(order)
             i, st["pos"] = 0, 0
+        want = self.first[0] if self.first and time.time() - self.first[1] < 600 else None
+        self.first = None
+        if want:                     # a requested video plays first; the shuffle itself is untouched
+            st["pos"] = 0
         st.update(order=order, i=i, base=base)
         self.save_shuffle(st)
         self.queue_id = queue_id or ma_source.state.get("player_id")
@@ -676,6 +687,9 @@ class Video:
         self.away = False
         upcoming = (order[i:] + order[:i])[:QUEUE_AHEAD]
         urls = [base + urllib.parse.quote(n) for n in upcoming]
+        if want:
+            urls.insert(0, base + urllib.parse.quote(want))
+            upcoming = [want] + upcoming
         await c.call("player_queues/play_media", queue_id=self.queue_id, media=urls, option="replace")
         pos = float(st.get("pos") or 0)
         if pos > 5:
@@ -683,6 +697,24 @@ class Video:
             await c.call("player_queues/seek", queue_id=self.queue_id, position=int(pos))
         return {"ok": True, "queue_id": self.queue_id, "first": upcoming[0], "resume_at": int(pos),
                 "left_in_shuffle": len(order) - i}
+
+    async def play_name(self, name):
+        """Play this file now (e.g. a video just downloaded on request): it is slotted in and
+        starts at once; the genre and the shuffle carry on unchanged after it. If the videos
+        aren't on, they start with it (Denon only, like any start)."""
+        base, every = await self.library(ALL)
+        if name not in every:
+            raise RuntimeError("no such video: " + name)
+        self.inserted = name          # keep_shuffle must not treat it as a step in the shuffle
+        self.started_at = time.time()
+        self.stopped_at = 0.0
+        if self.videos_playing() and ma_source._client:
+            await ma_source._client.call("player_queues/play_media", queue_id=self.queue_id or ma_source.state.get("player_id"),
+                                         media=[base + urllib.parse.quote(name)], option="play")
+            return {"ok": True, "did": "inserted " + name}
+        self.first = (name, time.time())
+        r = await self.start(solo=True)
+        return {**r, "did": "started with " + name}
 
     async def keep_shuffle(self):
         """Note progress (to carry on next time) and top the MA queue up as it plays."""
@@ -701,7 +733,7 @@ class Video:
                     continue
                 name = urllib.parse.unquote(url[len(base):])
                 order = st["order"]
-                if name not in order:
+                if name not in order or name == self.inserted:
                     continue
                 i = order.index(name)
                 pos = n["position"] / 1e6
