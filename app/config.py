@@ -46,6 +46,11 @@ DEFAULTS = {
         "stop": {"type": "none", "command": "", "url": "", "method": "POST", "body": "",
                  "denon_host": "", "denon_input": "", "denon_mode": "", "denon_power": True},
     },
+    "video": {
+        "enabled": True,      # show video files MA plays on this player full screen, in step
+        "library_url": "",    # web folder with the videos (nginx autoindex), for the shuffle
+        "offset_ms": 0, "caption": True, "clock": True, "name": "", "logo_text": "",       # + shows the picture earlier, - later (remote: up/down)
+    },
     "web": {
         "port": 8080,
         "password_hash": "",

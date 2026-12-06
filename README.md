@@ -85,6 +85,23 @@ Good to know:
 
 The now-playing page itself is at `http://<player-address>:8080/` and works in any browser, no password needed.
 
+## Music videos (optional)
+
+The box can also be a music video channel. Point `video.library_url` (settings file) at a web folder of
+video files named `Artist - Title.mkv` (an nginx `autoindex` folder works; JSON format is best).
+Music Assistant then plays the sound on this player, so it stays in sync with any speakers you group
+with it, and the box shows the picture full screen in mpv with a caption, a clock and an optional logo.
+
+- **Start:** press OK on the remote while the waiting screen shows, or `POST /api/video/start`.
+- **Remote keys** (`POST /api/remote/<key>`): `ok` play/pause, `right` next, `left` previous,
+  `ff` / `rw` ±10 s, `up` / `down` change genre, `sync_up` / `sync_down` nudge the picture ±50 ms,
+  `swap` switch between music and videos (each carries on where it was), `back` stop.
+- **Genres:** make folders of links under `<library>/genres/<Genre>/` (for example
+  `ln -s ../../"Artist - Title.mkv" genres/Relax/`). A video can be in several genres. Up/Down steps
+  through them, and each genre keeps its own shuffle.
+- **Black bars** baked into a video are found once by `cropscan.py` (needs ffmpeg) and cropped away.
+- New and deleted files are picked up when the queue runs low; nothing polls the library.
+
 ## Good to know
 
 - **Groups:** like any Music Assistant player, it joins its saved groups when the group starts playing. If the player restarts in the middle of a song, it rejoins the next time the group starts.

@@ -24,6 +24,7 @@ from dbus_next.aio import MessageBus
 
 import config as conf
 import ma_source
+import video as video_mode
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
@@ -124,8 +125,10 @@ async def api_now(_req):
 
 async def api_screen(_req):
     s = CFG["screen"]
+    v = CFG.get("video") or {}
+    hint = f"Press OK for {v.get('name') or 'music videos'}" if v.get("enabled", True) and v.get("library_url") else ""
     return web.json_response({**s, "brand": s["brand"] or CFG["player"]["name"],
-                              "player": CFG["player"]["name"]})
+                              "player": CFG["player"]["name"], "idle_hint": hint})
 
 
 async def api_lyrics(req):
@@ -160,6 +163,39 @@ async def api_art(req):
         while len(art_cache) > 30:
             art_cache.pop(next(iter(art_cache)))
     return web.Response(body=body, content_type=ctype, headers={"Cache-Control": "max-age=3600"})
+
+
+# ---------------------------------------------------------------- remote + video (no auth, LAN)
+VIDEO = None
+
+
+async def api_remote(req):
+    """Remote buttons: playpause/ok, next/right, prev/left, ff, rw, sync_up/up, sync_down/down."""
+    try:
+        return web.json_response(await VIDEO.remote(req.match_info["key"]))
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
+
+async def api_video_start(req):
+    """Start the shuffled video library. Optional ?queue_id=<MA player/group> and ?fresh=1."""
+    try:
+        return web.json_response(await VIDEO.start(req.query.get("queue_id") or None,
+                                                   fresh=req.query.get("fresh") == "1",
+                                                   solo=req.query.get("solo") == "1"))
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
+
+async def api_tv_screen(req):
+    """The TV reports whether this box's input is on screen (?on=1|0)."""
+    return web.json_response(await VIDEO.tv_screen(req.query.get("on") == "1"))
+
+
+async def api_video_status(_req):
+    return web.json_response({**video_mode.status, "offset_ms": CFG["video"].get("offset_ms", 0),
+                              "now_url": (ma_source.state.get("now") or {}).get("url", ""),
+                              "queue_id": ma_source.state.get("queue_id")})
 
 
 # ---------------------------------------------------------------- settings (auth)
@@ -396,6 +432,10 @@ async def on_start(app):
         cid = await load_client_id()
         await ma_source.MAClient(CFG, cid, parse_lrc).run()
     app["ma"] = asyncio.create_task(start_ma())
+    global VIDEO
+    VIDEO = video_mode.Video(lambda: CFG)
+    app["video"] = asyncio.create_task(VIDEO.run())
+    app["shuffle"] = asyncio.create_task(VIDEO.keep_shuffle())
 
 
 def main():
@@ -407,6 +447,11 @@ def main():
         web.get("/api/lyrics", api_lyrics),
         web.get("/api/wave", api_wave),
         web.get("/art", api_art),
+        web.get("/api/remote/{key}", api_remote),
+        web.post("/api/remote/{key}", api_remote),
+        web.post("/api/video/start", api_video_start),
+        web.post("/api/tv/screen", api_tv_screen),
+        web.get("/api/video/status", api_video_status),
         web.get("/settings", page_settings),
         web.get("/api/config", api_config_get),
         web.post("/api/config", api_config_post),

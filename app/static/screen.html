@@ -120,6 +120,7 @@
   </svg>
   <h1 id="idlebrand"></h1>
   <p>Waiting for music</p>
+  <p id="idlehint" style="margin-top:18px;font-size:30px;color:var(--accent)"></p>
   <div id="idleclock"></div>
 </div>
 </div>
@@ -147,6 +148,7 @@ async function loadSettings() {
     const first = !sJson; sJson = j; S = JSON.parse(j);
     document.documentElement.style.setProperty("--accent", S.accent || "#5ac8fa");
     $("brand").textContent = S.brand; $("idlebrand").textContent = S.brand;
+    $("idlehint").textContent = S.idle_hint || "";
     document.title = S.brand + " - Now Playing";
     document.body.classList.toggle("noclock", !S.show_clock);
     document.body.classList.toggle("nolyricspanel", !S.show_lyrics);

@@ -152,7 +152,7 @@ class MAClient:
         # get_active_queue can return a stale idle group queue (e.g. the last group that
         # played) while the player is really playing in another group, so ask the player
         # which queue its current media comes from first.
-        q = None
+        q, p = None, {}
         try:
             p = await self.call("players/get", player_id=pid) or {}
             qid = (p.get("current_media") or {}).get("source_id") or p.get("active_group")
@@ -173,8 +173,18 @@ class MAClient:
             asyncio.create_task(self.fetch_track_extras(key, ci))
         artists = mi.get("artists") or []
         album = mi.get("album") if isinstance(mi.get("album"), dict) else {}
+        sd = ci.get("streamdetails") or {}
+        url = mi.get("item_id") if mi.get("provider") == "builtin" else ""
+        url = url or (sd.get("item_id") if sd.get("provider") == "builtin" else "") or ""
+        try:
+            left = int(q.get("items") or 0) - int(q.get("current_index") or 0) - 1
+        except (TypeError, ValueError):
+            left = None
+        state["members"] = [m for m in (p or {}).get("group_members") or [] if m != pid]
+        state["queue_id"] = q.get("queue_id") or ""
+        state["queue_left"] = left
         state["now"] = {
-            "source": "ma", "key": key, "status": st if key else "Stopped",
+            "source": "ma", "key": key, "status": st if key else "Stopped", "url": url,
             "title": mi.get("name") or ci.get("name") or "",
             "artist": ", ".join(a.get("name", "") for a in artists if a.get("name")),
             "album": (album or {}).get("name", ""),
@@ -230,7 +240,7 @@ class MAClient:
                             state["error"] = ""
                     await self.poll_once()
                     try:
-                        await asyncio.wait_for(self.reconnect.wait(), 1)
+                        await asyncio.wait_for(self.reconnect.wait(), 0.5)
                     except asyncio.TimeoutError:
                         pass
             except Exception as exc:
