@@ -202,6 +202,54 @@ async def api_tv_screen(req):
     return web.json_response(await VIDEO.tv_screen(req.query.get("on") == "1"))
 
 
+async def apply_output(name=None, nudge_ms=0, seek=True):
+    """Sound outputs with their own delay (player.outputs, e.g. {"amp": 20, "tv": 60}).
+
+    The same HDMI sound can reach the room through an AV receiver or, with the receiver in
+    standby pass-through, through the TV's own speakers, which are slower. Home automation
+    says which one is in use (POST /api/output?name=tv); this sets the player's static delay
+    in Music Assistant (sendspin_static_delay, applied live) and re-seeks so every speaker
+    lands in step at once. nudge_ms changes the active output's delay (tuning by ear)."""
+    pl = CFG["player"]
+    outs = pl.setdefault("outputs", {})
+    name = name or pl.get("output") or ""
+    if name not in outs:
+        return {"ok": False, "error": f"unknown output {name!r} (have: {', '.join(outs) or 'none'})"}
+    new = max(0, min(5000, int(outs[name]) + int(nudge_ms)))
+    changed = name != pl.get("output") or new != outs[name]
+    outs[name], pl["output"], pl["output_delay_ms"] = new, name, new
+    conf.save(CFG)
+    c, pid = ma_source._client, ma_source.state.get("player_id")
+    if not c or not pid:
+        return {"ok": False, "error": "not connected to Music Assistant"}
+    cur = ((await c.call("config/players/get", player_id=pid) or {}).get("values") or {}).get("sendspin_static_delay") or {}
+    if cur.get("value") == new and not changed:
+        return {"ok": True, "output": name, "delay_ms": new, "did": "no change"}
+    await c.call("config/players/save", player_id=pid, values={"sendspin_static_delay": new})
+    print(f"output: {name} -> static delay {new} ms (was {cur.get('value')})", flush=True)
+    did = f"{name}: {new} ms"
+    n = ma_source.state.get("now") or {}
+    qid = ma_source.state.get("queue_id")
+    if seek and qid and n.get("status") == "Playing":
+        # a delay change only lands cleanly after a re-seek (2026-12-06 tests)
+        pos = n.get("position", 0) / 1e6 + max(0.0, time.time() - n.get("updated", time.time()))
+        await c.call("player_queues/seek", queue_id=qid, position=int(pos + 1))
+        did += ", re-seeked"
+    return {"ok": True, "output": name, "delay_ms": new, "did": did}
+
+
+async def api_output(req):
+    """GET: outputs + the active one. POST ?name=<output> switches, ?nudge=<ms> tunes the active one."""
+    if req.method == "GET":
+        pl = CFG["player"]
+        return web.json_response({"output": pl.get("output", ""), "outputs": pl.get("outputs", {})})
+    try:
+        return web.json_response(await apply_output(req.query.get("name"), int(req.query.get("nudge") or 0),
+                                                    req.query.get("seek", "1") == "1"))
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
+
 async def api_video_status(_req):
     return web.json_response({**video_mode.status, "offset_ms": CFG["video"].get("offset_ms", 0),
                               "now_url": (ma_source.state.get("now") or {}).get("url", ""),
@@ -463,6 +511,8 @@ def main():
         web.post("/api/video/play", api_video_play),
         web.post("/api/tv/screen", api_tv_screen),
         web.get("/api/video/status", api_video_status),
+        web.get("/api/output", api_output),
+        web.post("/api/output", api_output),
         web.get("/settings", page_settings),
         web.get("/api/config", api_config_get),
         web.post("/api/config", api_config_post),

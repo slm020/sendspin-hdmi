@@ -25,6 +25,8 @@ DEFAULTS = {
         "name": "HDMI Player",
         "audio_device": "",   # PortAudio name prefix or index; blank = default device
         "output_delay_ms": 0,
+        "outputs": {},        # optional named sound outputs -> delay ms, e.g. {"amp": 20, "tv": 60}
+        "output": "",         # the active one (set by POST /api/output?name=)
         "audio_format": "",   # e.g. flac:48000:24:2; blank = automatic
     },
     "screen": {

@@ -43,7 +43,13 @@
   /* watch */
   #watch { position:fixed; inset:0; background:#000; z-index:20; display:none; }
   #watch.open { display:block; }
-  #watch video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #watch video, #hold { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+  /* between videos: the last frame fades to black, the next one fades in once it really plays
+     (no Android "grey box + play circle" placeholder: the video has a see-through poster) */
+  #watch video { transition:opacity .35s; }
+  #watch video.dim { opacity:0; transition:none; }
+  #hold { background:transparent; opacity:0; transition:opacity .35s; pointer-events:none; }
+  #hold.on { opacity:1; transition:none; }
   #wbar { position:absolute; left:0; right:0; bottom:0; padding:14px; background:linear-gradient(0deg,#000d,transparent); transition:opacity .4s; }
   #watch.hide #wbar, #watch.hide #wtop { opacity:0; pointer-events:none; }
   #wtop { position:absolute; left:0; right:0; top:0; padding:14px; display:flex; gap:10px; align-items:center; background:linear-gradient(180deg,#000c,transparent); transition:opacity .4s; }
@@ -83,7 +89,8 @@
 <div id="toast"></div>
 
 <div id="watch">
-  <video id="vid" muted playsinline disablepictureinpicture></video>
+  <video id="vid" muted playsinline disablepictureinpicture class="dim" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+  <canvas id="hold"></canvas>
   <div id="wnote"></div>
   <div id="wtop"><div class="t" id="wt"></div><button class="txt" id="wclose" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button></div>
   <div id="wbar"><div class="ctl" style="margin:0">
@@ -275,7 +282,22 @@ function unload() {
   if (loaded) navigator.sendBeacon("/api/mv/stop?sid=" + SID);
   loaded = null; ready = false;
 }
+// keep the last picture on a canvas and fade it to black while the next video loads
+function holdFrame() {
+  const c = $("hold");
+  try {
+    if (V.readyState >= 2 && V.videoWidth) {
+      c.width = V.videoWidth; c.height = V.videoHeight;
+      c.getContext("2d").drawImage(V, 0, 0);
+      c.classList.add("on");
+      requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove("on")));
+    }
+  } catch (e) {}
+  V.classList.add("dim");
+}
+V.addEventListener("playing", () => V.classList.remove("dim"));
 function load(item, start) {
+  holdFrame();
   unload();
   loaded = item; ready = false; seekT = performance.now();
   const url = "/mv/v/" + item + "/master.m3u8?sid=" + SID;
