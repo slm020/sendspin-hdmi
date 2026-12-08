@@ -71,7 +71,8 @@ def song_from(url, title="", artist=""):
         year = parts.pop()
     if len(parts) >= 2:
         return " - ".join(parts[1:]), parts[0], year
-    return (title or name), artist, year
+    # no "Artist - " in the file name: MA may hand over a still URL-encoded title
+    return urllib.parse.unquote(title or name), artist, year
 
 
 def rounded_rect(x, y, w, h, r):
