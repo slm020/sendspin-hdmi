@@ -1,0 +1,13 @@
+[Unit]
+Description=sendspin-hdmi: IR remote via a Broadlink blaster (optional)
+After=network-online.target sendspin-hdmi-web.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/sendspin-hdmi/app
+ExecStart=/opt/sendspin-hdmi/venv/bin/python /opt/sendspin-hdmi/app/irremote.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

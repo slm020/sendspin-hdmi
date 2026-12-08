@@ -450,7 +450,7 @@ class Video:
                 await c.call("player_queues/previous", queue_id=qid)
                 msg = "Previous"
         elif key in ("ff", "rw"):
-            step = 10 if key == "ff" else -10
+            step = 20 if key == "ff" else -20
             await c.call("player_queues/seek", queue_id=qid, position=max(0, int(pos + step)))
             msg = f"{step:+d} s"
         elif key in ("up", "down") and self.videos_playing():

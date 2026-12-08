@@ -6,3 +6,4 @@ aiohttp>=3.9
 dbus-next>=0.2.3
 numpy
 sounddevice
+broadlink

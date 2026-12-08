@@ -94,7 +94,7 @@ with it, and the box shows the picture full screen in mpv with a caption, a cloc
 
 - **Start:** press OK on the remote while the waiting screen shows, or `POST /api/video/start`.
 - **Remote keys** (`POST /api/remote/<key>`): `ok` play/pause, `right` next, `left` previous,
-  `ff` / `rw` ±10 s, `up` / `down` change genre, `sync_up` / `sync_down` nudge the picture ±50 ms,
+  `ff` / `rw` ±20 s, `up` / `down` change genre, `sync_up` / `sync_down` nudge the picture ±50 ms,
   `swap` switch between music and videos (each carries on where it was), `back` stop.
 - **Genres:** make folders of links under `<library>/genres/<Genre>/` (for example
   `ln -s ../../"Artist - Title.mkv" genres/Relax/`). A video can be in several genres. Up/Down steps
@@ -108,7 +108,7 @@ Open `http://<box>:8080/mv` on a tablet or phone (or show it in a Home Assistant
 panel view works best).
 
 - Browse the videos by genre, search, and tap one to play it. Tap the shown genre again to shuffle it.
-- Buttons: previous, -10 s, play/pause, +10 s, next, stop.
+- Buttons: previous, -20 s, play/pause, +20 s, next, stop.
 - **Speaker here:** pick the speaker next to this screen (remembered on the device, or add
   `?room=<Music Assistant speaker name>` to the address). Starting videos from the page then brings it in,
   and its button adds or removes it.
@@ -119,6 +119,23 @@ panel view works best).
   so tablets never have to play 4K or AV1. The box passes on only the stream and poster pictures, never
   the rest of the Jellyfin API, and stops the stream when the tablet's screen goes off.
 - hls.js (Apache-2.0) is bundled in `app/static/hls.min.js`.
+
+### Use your amplifier's remote (optional, Broadlink)
+
+If a Broadlink IR blaster (RM4 mini etc.) can see your remote, the box can take its buttons.
+
+- Find each button's code: `/opt/sendspin-hdmi/venv/bin/python /opt/sendspin-hdmi/app/irremote.py learn <broadlink-ip>`,
+  then press the buttons one by one.
+- Put them in `/etc/sendspin-hdmi/irremote.json`:
+  `{"enabled": true, "host": "<broadlink-ip>", "buttons": {"play": "<code>", ...},
+  "actions": {"play": {"tap": "playpause"}, "right": {"tap": "next", "hold": "ff"}, ...}}`.
+  Actions are the remote keys above.
+- A long press is one the blaster hears as 8 or more repeats (`hold_frames`); keep holding and it
+  repeats about every 3 seconds.
+- Denon/Marantz: add `"denon_url": "http://<receiver-ip>:8080", "only_inputs": ["AUX2"]` and the box only
+  listens while the receiver is on and on that input, so the remote works normally everywhere else.
+- Start it: `systemctl enable --now sendspin-hdmi-irremote`. Home Assistant can still send IR through
+  the same blaster.
 
 ## Good to know
 
