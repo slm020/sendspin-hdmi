@@ -138,7 +138,10 @@ def logo(text, phase):
                 continue
             out.append(f"{{\\1c{rainbow(phase / 12.0 + i / total * 0.9)}}}{esc(ch)}")
             i += 1
-    return (f"{{\\an9\\pos({W - 64},36)\\fn{FONT}\\bord3\\3c&H000000&\\3a&H60&\\shad3\\4c&H000000&"
+    # lines centred on each other, the block still right-aligned to the corner
+    widest = max(text_width(part, "bold", size) for part, size, _ in lines)
+    cx = W - 64 - widest / 2
+    return (f"{{\\an8\\pos({cx:.0f},36)\\fn{FONT}\\bord3\\3c&H000000&\\3a&H60&\\shad3\\4c&H000000&"
             f"\\4a&H90&\\blur1.2\\q2}}" + "".join(out))
 
 
