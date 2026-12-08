@@ -120,7 +120,9 @@ class Mpv:
         env = dict(os.environ, XDG_RUNTIME_DIR=XDG, WAYLAND_DISPLAY=disp, HOME="/root")
         self.proc = await asyncio.create_subprocess_exec(
             "mpv", "--no-config", "--idle=yes", "--force-window=yes", "--fs", "--no-audio", "--hwdec=auto-safe",
-            "--vo=gpu", "--gpu-api=opengl", "--gpu-context=wayland",   # gpu-next never shows full screen under this sway "--keep-open=no", "--no-input-default-bindings",
+            "--vo=gpu", "--gpu-api=opengl", "--gpu-context=wayland",   # gpu-next never shows full screen under this sway
+            "--keep-open=no", "--no-input-default-bindings",
+            "--osc=no",          # no on-screen controller: its idle screen says "drop files here"; we draw our own card
             "--input-ipc-server=" + SOCK, "--osd-font-size=40", "--osd-duration=2500", "--cursor-autohide=always",
             "--cache=yes", "--demuxer-max-bytes=64MiB", "--msg-level=all=error", "--hr-seek=yes",
             env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
@@ -221,6 +223,7 @@ class Video:
         self.paused = None         # (file name, position, time) of the last pause by the remote
         self.first = None          # (file name, time): play this one next (a just-downloaded request)
         self.caption_for = None   # (url, mpv generation) the caption was drawn for
+        self.card_for = None      # mpv generation the "between videos" card is drawn for
         self.logo_at = 0.0
 
     # ------------------------------------------------------------ settings
@@ -285,6 +288,20 @@ class Video:
             await self.mpv.cmd("osd-overlay", overlay.LOGO_ID, "ass-events" if text else "none",
                                overlay.logo(text, time.time()), overlay.W, overlay.H, 0)
 
+    async def draw_card(self, show):
+        """Our own "between videos" card while mpv has nothing (or not yet a picture) to show."""
+        gen = self.mpv.generation
+        if show:
+            if time.time() - getattr(self, "card_at", 0) >= 0.2 or self.card_for != gen:
+                self.card_at, self.card_for = time.time(), gen
+                await self.mpv.cmd("osd-overlay", overlay.CARD_ID, "ass-events",
+                                   overlay.card(self.cfg.get("logo_text") or "", time.time(),
+                                                self.genre if self.genre != ALL else ""),
+                                   overlay.W, overlay.H, 10)
+        elif self.card_for is not None:
+            self.card_for = None
+            await self.mpv.cmd("osd-overlay", overlay.CARD_ID, "none", "")
+
     # ------------------------------------------------------------ follow loop
     async def run(self):
         await restore_browser()   # in case a video was on screen when this service last stopped
@@ -308,6 +325,8 @@ class Video:
                 if self.gone_since is None:
                     self.gone_since = time.time()
                 if time.time() - self.gone_since < 3.5 and time.time() - self.stopped_at > 5:
+                    if self.mpv.writer:
+                        await self.draw_card(True)
                     return
             if status["active"]:
                 print("video: stopped", flush=True)
@@ -344,13 +363,16 @@ class Video:
             self.loaded_gen = self.mpv.generation
             status.update(url=url, err=None)
             await self.draw_overlays(url)   # new song name with the new picture
+            await self.draw_card(True)      # until the first picture is there
             return
         if not self.ready:
             if await self.mpv.get("seekable") is None:
                 if time.time() - self.loaded_at > 15:
                     self.loaded = None  # try again
+                await self.draw_card(True)
                 return
             self.ready = True
+        await self.draw_card(await self.mpv.get("idle-active") is True)
         if time.time() - self.last_fs > 5:
             # the browser grabs full screen back when the screen restarts: keep it off
             self.last_fs = time.time()
