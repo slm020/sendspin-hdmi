@@ -403,6 +403,8 @@ pollNow();
 setInterval(() => { if (!document.hidden) pollNow(); }, 1000);
 setInterval(() => { if (!document.hidden && !watching) loadLib(viewGenre); }, 300000);   // new videos
 loadLib(null);
+// ?watch=1 (HA opens the tablet with this when its room speaker joins My MTV): straight into Watch
+if (P.get("watch") === "1") openWatch();
 </script>
 </body>
 </html>
