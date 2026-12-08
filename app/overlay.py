@@ -21,7 +21,7 @@ CAPTION_ID, LOGO_ID, CLOCK_ID = 1, 2, 3
 
 TITLE_SIZE, ARTIST_SIZE, ARTIST_SPACING = 50, 30, 3
 PAD_X, PAD_TOP, GAP, PAD_BOTTOM, EDGE = 40, 24, 8, 26, 8
-LEFT, BOTTOM, RADIUS = 64, 72, 16
+LEFT, BOTTOM, RADIUS = 64, 36, 16
 
 _fonts = {}
 
@@ -98,7 +98,7 @@ def caption(title, artist, year="", genre=""):
     # soft shadow, then the box
     ev.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\blur14\\1c&H000000&\\1a&H90&\\p1}}"
               f"{rounded_rect(x + 4, y + 8, w, h, RADIUS)}{{\\p0}}")
-    ev.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H120E0B&\\1a&H38&\\p1}}"
+    ev.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H1E1E09&\\1a&H38&\\p1}}"
               f"{rounded_rect(x, y, w, h, RADIUS)}{{\\p0}}")
     # rainbow edge: thin vertical stripes down the left side, clipped to the rounded box
     ev += rainbow_edges(x, y, w, h)
