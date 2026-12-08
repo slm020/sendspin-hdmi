@@ -99,7 +99,7 @@ with it, and the box shows the picture full screen in mpv with a caption, a cloc
 - **Genres:** make folders of links under `<library>/genres/<Genre>/` (for example
   `ln -s ../../"Artist - Title.mkv" genres/Relax/`). A video can be in several genres. Up/Down steps
   through them, and each genre keeps its own shuffle.
-- **Between videos** a full-screen card shows the logo (`video.logo_text`) and the genre, instead of a blank screen.
+- **Between videos** the screen goes black with the logo, caption bar and clock still on it (no mpv "drop files here" screen).
 - **Black bars** baked into a video are found once by `cropscan.py` (needs ffmpeg) and cropped away.
 - New and deleted files are picked up when the queue runs low; nothing polls the library.
 

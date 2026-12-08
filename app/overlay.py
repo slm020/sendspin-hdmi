@@ -145,51 +145,10 @@ def logo(text, phase):
             f"\\4a&H90&\\blur1.2\\q2}}" + "".join(out))
 
 
-def card(text, phase, genre=""):
-    """Full-screen "between videos" card (shown while mpv is idle or loading the next file,
-    instead of mpv's own "drop files here" screen): dark background, a slow rainbow glow,
-    the logo big in the middle and the genre underneath."""
-    text = text or "Music Videos"
-    ev = [f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H0C0807&\\1a&H00&\\p1}}m 0 0 l {W} 0 l {W} {H} l 0 {H}{{\\p0}}"]
-    # soft drifting glow: a few big blurred blobs in rainbow colours
-    for i in range(5):
-        a = phase / 7.0 + i * 1.2566
-        bx, by = W / 2 + math.cos(a) * 360, H / 2 - 20 + math.sin(a * 1.3) * 140
-        r = 300
-        ev.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\blur90\\1c{rainbow(phase / 20.0 + i / 5)}\\1a&HC8&\\p1}}"
-                  f"m {bx - r:.0f} {by:.0f} b {bx - r:.0f} {by - r * 1.1:.0f} {bx + r:.0f} {by - r * 1.1:.0f} {bx + r:.0f} {by:.0f} "
-                  f"b {bx + r:.0f} {by + r * 1.1:.0f} {bx - r:.0f} {by + r * 1.1:.0f} {bx - r:.0f} {by:.0f}{{\\p0}}")
-    if text.upper().endswith(" MTV") and len(text) > 4:
-        lines = [(text[:-4], 96, "\\b1\\i1"), (text[-3:], 300, "\\b1\\i0")]
-    else:
-        lines = [(text, 140, "\\b1\\i1")]
-    total = max(1, len(text.replace(" ", "")))
-    out, i = [], 0
-    for li, (part, size, style) in enumerate(lines):
-        if li:
-            out.append("\\N")
-        out.append(f"{{\\fs{size}{style}}}")
-        for ch in part:
-            if ch == " ":
-                out.append(" ")
-                continue
-            out.append(f"{{\\1c{rainbow(phase / 10.0 + i / total * 0.9)}}}{esc(ch)}")
-            i += 1
-    ev.append(f"{{\\an5\\pos({W // 2},{H // 2 - 50})\\fn{FONT}\\bord5\\3c&H000000&\\3a&H40&"
-              f"\\shad6\\4c&H000000&\\4a&H70&\\blur2\\q2}}" + "".join(out))
-    # thin rainbow rule and the genre under the logo
-    y, rw = H // 2 + 250, 560
-    n = 28
-    for k in range(n):
-        x0 = W / 2 - rw / 2 + rw * k / n
-        ev.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{rainbow(phase / 10.0 + k / n * 0.9)}\\p1}}"
-                  f"m {x0:.1f} {y} l {x0 + rw / n + 1:.1f} {y} l {x0 + rw / n + 1:.1f} {y + 5} l {x0:.1f} {y + 5}{{\\p0}}")
-    label = (genre or "All videos").upper()
-    ev.append(f"{{\\an8\\pos({W // 2},{y + 26})\\fn{FONT}\\b0\\fs36\\fsp10\\bord0\\shad0"
-              f"\\1c&HDCDCDC&\\q2}}{esc(label)}")
-    ev.append(f"{{\\an8\\pos({W // 2},{y + 84})\\fn{FONT}\\b0\\fs24\\fsp6\\bord0\\shad0"
-              f"\\1c&H8C8C8C&\\q2}}UP NEXT \u2026")
-    return "\n".join(ev)
+def card():
+    """Plain black "between videos" screen, drawn UNDER the logo, caption bar and clock (they
+    stay on screen); replaces mpv's own "drop files here" idle screen."""
+    return f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H00&\\p1}}m 0 0 l {W} 0 l {W} {H} l 0 {H}{{\\p0}}"
 
 
 def box_height():

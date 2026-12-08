@@ -289,15 +289,18 @@ class Video:
                                overlay.logo(text, time.time()), overlay.W, overlay.H, 0)
 
     async def draw_card(self, show):
-        """Our own "between videos" card while mpv has nothing (or not yet a picture) to show."""
+        """Black screen between videos (under the logo, caption and clock, which stay)."""
         gen = self.mpv.generation
         if show:
-            if time.time() - getattr(self, "card_at", 0) >= 0.2 or self.card_for != gen:
-                self.card_at, self.card_for = time.time(), gen
-                await self.mpv.cmd("osd-overlay", overlay.CARD_ID, "ass-events",
-                                   overlay.card(self.cfg.get("logo_text") or "", time.time(),
-                                                self.genre if self.genre != ALL else ""),
-                                   overlay.W, overlay.H, 10)
+            if self.card_for != gen:
+                self.card_for = gen
+                await self.mpv.cmd("osd-overlay", overlay.CARD_ID, "ass-events", overlay.card(),
+                                   overlay.W, overlay.H, -1)
+            text = self.cfg.get("logo_text") or ""
+            if text and time.time() - self.logo_at >= 0.2:   # keep the logo's colours moving
+                self.logo_at = time.time()
+                await self.mpv.cmd("osd-overlay", overlay.LOGO_ID, "ass-events",
+                                   overlay.logo(text, time.time()), overlay.W, overlay.H, 0)
         elif self.card_for is not None:
             self.card_for = None
             await self.mpv.cmd("osd-overlay", overlay.CARD_ID, "none", "")
