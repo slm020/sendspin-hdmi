@@ -244,6 +244,17 @@ async def api_output(req):
         pl = CFG["player"]
         return web.json_response({"output": pl.get("output", ""), "outputs": pl.get("outputs", {})})
     try:
+        if req.query.get("picture", "") != "":
+            # picture offset for this set-up (ms, + = picture earlier); applies live, no seek needed
+            newp = int(req.query["picture"])
+            if newp != int(CFG["video"].get("offset_ms") or 0):
+                CFG["video"]["offset_ms"] = newp
+                conf.save(CFG)
+                # jog the playing video: a picture change only lands after a re-seek
+                c, qid, n = ma_source._client, ma_source.state.get("queue_id"), ma_source.state.get("now") or {}
+                if c and qid and n.get("status") == "Playing":
+                    pos = n.get("position", 0) / 1e6 + max(0.0, time.time() - n.get("updated", time.time()))
+                    await c.call("player_queues/seek", queue_id=qid, position=int(pos + 1))
         return web.json_response(await apply_output(req.query.get("name"), int(req.query.get("nudge") or 0),
                                                     req.query.get("seek", "1") == "1"))
     except Exception as exc:

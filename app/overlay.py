@@ -19,9 +19,9 @@ FONT_FILES = {"bold": "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
               "regular": "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"}
 CAPTION_ID, LOGO_ID, CLOCK_ID, CARD_ID = 1, 2, 3, 4
 
-TITLE_SIZE, ARTIST_SIZE, ARTIST_SPACING = 50, 30, 3
-PAD_X, PAD_TOP, GAP, PAD_BOTTOM, EDGE = 40, 24, 8, 26, 8
-LEFT, BOTTOM, RADIUS = 64, 36, 16
+TITLE_SIZE, ARTIST_SIZE, ARTIST_SPACING = 46, 27, 3   # sized to sit inside a 2.39:1 letterbox bar (138 px)
+PAD_X, PAD_TOP, GAP, PAD_BOTTOM, EDGE = 40, 20, 6, 20, 8
+LEFT, BOTTOM, RADIUS = 64, 6, 16
 
 _fonts = {}
 
@@ -124,7 +124,7 @@ def logo(text, phase):
     if not text:
         return ""
     if text.upper().endswith(" MTV") and len(text) > 4:
-        lines = [(text[:-4], 46, "\\b1\\i1"), (text[-3:], 104, "\\b1\\i0")]
+        lines = [(text[:-4], 38, "\\b1\\i1"), (text[-3:], 88, "\\b1\\i0")]
     else:
         lines = [(text, 56, "\\b1\\i1")]
     total = max(1, len(text.replace(" ", "")))
@@ -142,7 +142,7 @@ def logo(text, phase):
     # lines centred on each other, the block still right-aligned to the corner
     widest = max(text_width(part, "bold", size) for part, size, _ in lines)
     cx = W - 32 - widest / 2
-    return (f"{{\\an8\\pos({cx:.0f},18)\\fn{FONT}\\bord3\\3c&H000000&\\3a&H60&\\shad3\\4c&H000000&"
+    return (f"{{\\an8\\pos({cx:.0f},6)\\fn{FONT}\\bord3\\3c&H000000&\\3a&H60&\\shad3\\4c&H000000&"
             f"\\4a&H90&\\blur1.2\\q2}}" + "".join(out))
 
 
