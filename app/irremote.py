@@ -140,6 +140,10 @@ class Listener:
             power = xml.split("<Power><value>")[1].split("<")[0]
             src = xml.split("<InputFuncSelect><value>")[1].split("<")[0]
             ok = power == "ON" and src in inputs
+            if ok:      # only while My MTV (video mode) is actually running
+                port = conf.load()["web"]["port"]
+                st = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/video/status", timeout=1.5).read())
+                ok = bool(st.get("active"))
         except Exception as e:
             print("irremote: receiver check failed:", e, flush=True)
             ok = False
