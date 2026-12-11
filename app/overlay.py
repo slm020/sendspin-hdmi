@@ -141,7 +141,7 @@ def logo(text, phase):
             i += 1
     # lines centred on each other, the block still right-aligned to the corner
     widest = max(text_width(part, "bold", size) for part, size, _ in lines)
-    cx = W - 32 - widest / 2
+    cx = W + 28 - widest / 2   # glyph edge lands ~7 px from the right, same as from the top
     return (f"{{\\an8\\pos({cx:.0f},6)\\fn{FONT}\\bord3\\3c&H000000&\\3a&H60&\\shad3\\4c&H000000&"
             f"\\4a&H90&\\blur1.2\\q2}}" + "".join(out))
 
