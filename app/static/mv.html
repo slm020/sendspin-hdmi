@@ -359,6 +359,8 @@ function closeWatch() {
   watching = false; document.body.classList.remove("watching"); $("watch").classList.remove("open"); unload(); note("");
   clearInterval(timer); timer = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  // embedded in the HA tablet tab: tell HA to bring its header and bottom bar back
+  try { if (window.parent !== window) window.parent.postMessage({ mtvWatchClosed: true }, "*"); } catch (e) {}
 }
 $("watchBtn").onclick = openWatch;
 $("wclose").onclick = e => { e.stopPropagation(); closeWatch(); };
