@@ -23,9 +23,9 @@
   .ctl button.big { background:linear-gradient(135deg,var(--accent),var(--accent2)); }
   .ctl button.on { outline:2px solid var(--accent); }
   .ctl .sp { flex:1; }
-  .spks { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
-  .spks button { flex:1 1 0; min-width:92px; background:var(--card); color:var(--dim); border-radius:12px; height:44px; padding:0 8px; font-size:15px; font-weight:600; white-space:nowrap; }
-  .spks button.on { color:#fff; outline:2px solid var(--accent); }
+  .spks { display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; }
+  .ctl .spks button { min-width:0; height:34px; padding:0 9px; border-radius:10px; font-size:13px; font-weight:600; color:var(--dim); white-space:nowrap; gap:4px; }
+  .ctl .spks button.on { color:#fff; outline:2px solid var(--accent); }
   .genres { display:flex; gap:8px; overflow-x:auto; padding:10px 0 4px; scrollbar-width:none; }
   .genres button { flex:none; background:var(--card); border-radius:999px; padding:8px 14px; font-weight:600; color:var(--dim); }
   .genres button.sel { color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
@@ -80,9 +80,9 @@
     <button data-k="next" title="Next">⏭</button>
     <button data-k="back" title="Stop">⏹</button>
     <span class="sp"></span>
+    <div class="spks" id="spks"></div>
     <button class="txt big" id="watchBtn">📺 Watch</button>
   </div>
-  <div class="spks" id="spks"></div>
   <div class="genres" id="genres"></div>
   <input class="search" id="q" type="search" placeholder="Search videos" autocomplete="off">
 </header>
@@ -187,7 +187,7 @@ function drawSpeakers() {
     const n = b.dataset.n;
     const isSur = surroundName && n.toLowerCase() === surroundName.toLowerCase();
     const inn = isSur ? now.surround === true : (now.members || []).some(m => m.toLowerCase() === n.toLowerCase());
-    b.textContent = (inn ? "🔊 " : "🔈 ") + n.replace(/ speaker$/i, "") + (isSur ? " (surround)" : "");
+    b.textContent = (inn ? "🔊 " : "🔈 ") + n.replace(/ (room )?speaker$/i, "") ;
     b.classList.toggle("on", inn);
     b.dataset.in = inn ? "1" : "0";
   }
