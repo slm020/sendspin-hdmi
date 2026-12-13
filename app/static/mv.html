@@ -71,7 +71,7 @@
   #logo { position:absolute; right:14px; top:4px; text-align:center; font-weight:800; line-height:.95; text-shadow:0 1px 4px #000c; pointer-events:none; z-index:2; }
   #logo .a { font-size:20px; font-style:italic; display:block; } #logo .b { font-size:46px; display:block; }
   #wbar { bottom:90px; }
-  #wtop { z-index:3; } #wclose { order:-1; }   /* Close top left, clear of the logo */
+  #wtop { z-index:3; } #wclose { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); height:64px !important; padding:0 30px !important; font-size:20px; }   /* Close in the middle of the screen (only visible while the controls show) */
   body.watching header, body.watching main { display:none; }
   #wnote { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:18px; pointer-events:none; }
   #sync { font-variant-numeric:tabular-nums; font-size:14px; color:var(--dim); min-width:88px; text-align:center; }
