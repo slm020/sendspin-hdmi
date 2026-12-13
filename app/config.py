@@ -55,6 +55,10 @@ DEFAULTS = {
         # optional, for the /mv page's "Watch" on tablets: Jellyfin that has the same files
         # in a Music Videos library makes a 720p stream of them (on its GPU)
         "jellyfin_url": "", "jellyfin_key": "",
+        # optional, for the /mv page's speaker row: a tile for this speaker name switches a
+        # receiver on/off through Home Assistant (entity + input) instead of joining the speaker
+        "ha_url": "", "ha_token": "",
+        "surround_speaker": "", "surround_entity": "", "surround_source": "",
     },
     "web": {
         "port": 8080,
@@ -62,7 +66,7 @@ DEFAULTS = {
     },
 }
 
-SECRET_KEYS = {("ma", "token"), ("web", "password_hash"), ("video", "jellyfin_key")}
+SECRET_KEYS = {("ma", "token"), ("web", "password_hash"), ("video", "jellyfin_key"), ("video", "ha_token")}
 
 
 def _merge(base, over):

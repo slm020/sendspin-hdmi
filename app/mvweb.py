@@ -112,7 +112,46 @@ class MusicVideosWeb:
             out.update(pos=round(pos, 3), length=round((n.get("length") or 0) / 1e6, 1),
                        item=await self.item_for(name))
         out["members"] = await self.member_names()
+        out["surround"] = await self.surround_on()
         return web.json_response(out, headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------ receiver tile (via Home Assistant)
+    def surround(self):
+        c = self.cfg
+        if c.get("ha_url") and c.get("ha_token") and c.get("surround_entity") and c.get("surround_speaker"):
+            return c["ha_url"].rstrip("/"), {"Authorization": "Bearer " + c["ha_token"]}, c["surround_entity"]
+        return None
+
+    async def surround_on(self):
+        """True/False = receiver on/off; None = no receiver tile configured."""
+        s = self.surround()
+        if not s:
+            return None
+        if time.time() - getattr(self, "_sur", (0, None))[0] < 2:
+            return self._sur[1]
+        try:
+            sess = await self.http()
+            async with sess.get(f"{s[0]}/api/states/{s[2]}", headers=s[1], timeout=aiohttp.ClientTimeout(total=5)) as r:
+                st = (await r.json()).get("state")
+            val = st not in ("off", "unavailable", "unknown")
+        except Exception:
+            val = getattr(self, "_sur", (0, None))[1]
+        self._sur = (time.time(), val)
+        return val
+
+    async def set_surround(self, on):
+        s = self.surround()
+        sess = await self.http()
+        calls = [("turn_on" if on else "turn_off", {})]
+        if on and self.cfg.get("surround_source"):
+            calls.append(("select_source", {"source": self.cfg["surround_source"]}))
+        for i, (svc, extra) in enumerate(calls):
+            if i:
+                await asyncio.sleep(4)       # a waking receiver ignores the input change
+            async with sess.post(f"{s[0]}/api/services/media_player/{svc}", headers=s[1],
+                                 json={"entity_id": s[2], **extra}, timeout=aiohttp.ClientTimeout(total=10)) as r:
+                r.raise_for_status()
+        self._sur = (time.time(), on)
 
     async def member_names(self):
         ids = ma_source.state.get("members") or []
@@ -190,7 +229,7 @@ class MusicVideosWeb:
             names = sorted({(p.get("display_name") or p.get("name")) for p in res or []
                             if p.get("type") != "group" and p["player_id"] != me
                             and p.get("available", True) and not p.get("hidden")}, key=str.casefold)
-            return web.json_response({"ok": True, "speakers": names})
+            return web.json_response({"ok": True, "speakers": names, "surround_speaker": self.cfg.get("surround_speaker") or ""})
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
 
@@ -208,6 +247,10 @@ class MusicVideosWeb:
     async def api_join(self, req):
         try:
             on = req.query.get("on", "1") == "1"
+            sp = self.cfg.get("surround_speaker") or ""
+            if sp and self.surround() and (req.query.get("player") or "").casefold() == sp.casefold():
+                await self.set_surround(on)
+                return web.json_response({"ok": True, "surround": on})
             return web.json_response({"ok": True, "joined": await self.set_member(req.query.get("player") or "", on)})
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=500)

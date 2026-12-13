@@ -23,7 +23,9 @@
   .ctl button.big { background:linear-gradient(135deg,var(--accent),var(--accent2)); }
   .ctl button.on { outline:2px solid var(--accent); }
   .ctl .sp { flex:1; }
-  #room { background:var(--card); color:var(--dim); border:0; border-radius:12px; height:48px; padding:0 8px; font:inherit; max-width:170px; }
+  .spks { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .spks button { flex:1 1 0; min-width:92px; background:var(--card); color:var(--dim); border-radius:12px; height:44px; padding:0 8px; font-size:15px; font-weight:600; white-space:nowrap; }
+  .spks button.on { color:#fff; outline:2px solid var(--accent); }
   .genres { display:flex; gap:8px; overflow-x:auto; padding:10px 0 4px; scrollbar-width:none; }
   .genres button { flex:none; background:var(--card); border-radius:999px; padding:8px 14px; font-weight:600; color:var(--dim); }
   .genres button.sel { color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
@@ -78,10 +80,9 @@
     <button data-k="next" title="Next">⏭</button>
     <button data-k="back" title="Stop">⏹</button>
     <span class="sp"></span>
-    <button class="txt" id="spk" style="display:none"></button>
-    <select id="room" class="txt" title="The speaker by this screen"></select>
     <button class="txt big" id="watchBtn">📺 Watch</button>
   </div>
+  <div class="spks" id="spks"></div>
   <div class="genres" id="genres"></div>
   <input class="search" id="q" type="search" placeholder="Search videos" autocomplete="off">
 </header>
@@ -106,11 +107,10 @@
 <script src="/static/hls.min.js"></script>
 <script>
 "use strict";
-// The speaker by this screen (?room=<Music Assistant speaker name>, or picked in the list and
-// remembered on this device). Starting videos from here brings it in, the speaker button
-// joins/leaves it, and the picture sync offset is saved per room.
+// ?room=<speaker name> (set by the Home Assistant tablet automation) only names this screen:
+// the picture sync offset is saved per room. The speaker row works the same on every screen.
 const P = new URLSearchParams(location.search);
-const ROOM = P.get("room") || localStorage.getItem("mv-room") || "";
+const ROOM = P.get("room") || "";
 const OFFKEY = "mv-sync:" + (ROOM || "default");
 const $ = id => document.getElementById(id);
 let now = {}, lib = null, viewGenre = null, toastT = 0;
@@ -159,15 +159,46 @@ function drawNow() {
     $("nt").textContent = "Nothing playing"; $("na").textContent = "Tap a video to play it";
     $("nimg").style.visibility = "hidden"; $("nbar").style.width = "0"; $("wt").textContent = "";
   }
-  if (ROOM) {
-    const inn = (now.members || []).some(m => m.toLowerCase() === ROOM.toLowerCase());
-    $("spk").style.display = "";
-    $("spk").textContent = (inn ? "🔊 " : "🔈 ") + ROOM.replace(/ speaker$/i, "");
-    $("spk").classList.toggle("on", inn);
-    $("spk").dataset.in = inn ? "1" : "0";
-  }
+  drawSpeakers();
   $("watchBtn").style.display = now.watch === false ? "none" : "";
   document.querySelectorAll(".v").forEach(e => e.classList.toggle("playing", now.active && e.dataset.name === now.name));
+}
+
+// ------------------------------------------------------------ speaker row: tap = on My MTV / off it
+let spkNames = [], surroundName = "";
+async function loadSpeakers() {
+  try { const j = await (await fetch("/api/mv/speakers")).json(); spkNames = j.speakers || []; surroundName = j.surround_speaker || ""; } catch (e) {}
+  drawSpeakers();
+}
+function drawSpeakers() {
+  const box = $("spks");
+  if (!spkNames.length) { box.style.display = "none"; return; }
+  box.style.display = "";
+  if (box.children.length !== spkNames.length) {
+    box.textContent = "";
+    for (const n of spkNames) {
+      const b = document.createElement("button");
+      b.dataset.n = n;
+      b.onclick = () => tapSpeaker(n, b.dataset.in !== "1");
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const n = b.dataset.n;
+    const isSur = surroundName && n.toLowerCase() === surroundName.toLowerCase();
+    const inn = isSur ? now.surround === true : (now.members || []).some(m => m.toLowerCase() === n.toLowerCase());
+    b.textContent = (inn ? "🔊 " : "🔈 ") + n.replace(/ speaker$/i, "") + (isSur ? " (surround)" : "");
+    b.classList.toggle("on", inn);
+    b.dataset.in = inn ? "1" : "0";
+  }
+}
+async function tapSpeaker(n, on) {
+  poke();
+  const isSur = surroundName && n.toLowerCase() === surroundName.toLowerCase();
+  if (on && !isSur && !now.active) { await play("", n); return; }
+  await post("/api/mv/join?player=" + encodeURIComponent(n) + "&on=" + (on ? 1 : 0));
+  toast(isSur ? (on ? "Surround sound on" : "Surround sound off") : n + (on ? " joined" : " left"));
+  setTimeout(pollNow, 800);
 }
 
 // ------------------------------------------------------------ library
@@ -224,11 +255,9 @@ const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.
 function lazy() { document.querySelectorAll(".im[data-bg]").forEach(e => io ? io.observe(e) : (e.style.backgroundImage = "url('" + e.dataset.bg + "')")); }
 $("q").oninput = () => lib && drawList();
 
-async function play(name) {
-  const wasOn = now.active;
+async function play(name, join) {
   toast(name ? "Playing " + split(name).title : "Starting music videos");
-  const join = !wasOn && ROOM ? "&join=" + encodeURIComponent(ROOM) : "";
-  await post("/api/mv/play?name=" + encodeURIComponent(name) + join);
+  await post("/api/mv/play?name=" + encodeURIComponent(name) + (join ? "&join=" + encodeURIComponent(join) : ""));
   setTimeout(pollNow, 800);
 }
 
@@ -240,13 +269,6 @@ document.querySelectorAll("[data-k]").forEach(b => b.onclick = async e => {
   if (r.did) toast(r.did);
   setTimeout(pollNow, 400);
 });
-$("spk").onclick = async () => {
-  const on = $("spk").dataset.in !== "1";
-  if (on && !now.active) { await play(""); return; }
-  await post("/api/mv/join?player=" + encodeURIComponent(ROOM) + "&on=" + (on ? 1 : 0));
-  toast(on ? ROOM + " joined" : ROOM + " left");
-  setTimeout(pollNow, 800);
-};
 
 // ------------------------------------------------------------ watch: the picture follows the music
 const V = $("vid");
@@ -369,18 +391,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && loa
 addEventListener("pagehide", unload);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && watching) {/* stay open in the page */} });
 
-// ------------------------------------------------------------ speaker picker
-(async () => {
-  const sel = $("room");
-  let j = {};
-  try { j = await (await fetch("/api/mv/speakers")).json(); } catch (e) {}
-  const opts = [["", ROOM ? "No speaker" : "Speaker here…"]].concat((j.speakers || []).map(n => [n, n]));
-  if (ROOM && !(j.speakers || []).includes(ROOM)) opts.push([ROOM, ROOM]);
-  for (const [v, t] of opts) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
-  sel.value = ROOM;
-  if (P.get("room")) sel.style.display = "none";
-  sel.onchange = () => { localStorage.setItem("mv-room", sel.value); location.reload(); };
-})();
+loadSpeakers();
 
 // ------------------------------------------------------------ report how the sync is doing
 let errs = [];
