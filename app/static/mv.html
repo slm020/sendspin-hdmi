@@ -186,6 +186,11 @@ function drawNow() {
     $("cti").textContent = s.title;
     $("car").textContent = (s.artist || "") + (s.year ? (s.artist ? "  \u00b7  " : "") + s.year : "");
     $("cgn").innerHTML = now.genre && now.genre !== "All" ? "<i>\u25b2</i>" + now.genre.replace(/</g, "") + "<i>\u25bc</i>" : "";
+    // this screen's own speaker left My MTV (button, voice, MA): end Watch too (6 s grace for blips)
+    if (watching && ROOM && !/living/i.test(ROOM)) {
+      const inn = (now.members || []).some(m => m.toLowerCase() === ROOM.toLowerCase());
+      if (inn) leftAt = 0; else if (!leftAt) leftAt = Date.now(); else if (Date.now() - leftAt > 6000) { leftAt = 0; closeWatch(); }
+    }
     $("cap").style.display = now.caption === false ? "none" : "";
     $("cck").style.display = now.clock === false ? "none" : "";
     drawLogo(now.logo || "");
@@ -409,7 +414,7 @@ function tickClock() {
   $("ctime").textContent = d.toLocaleTimeString("en-GB", { ...o, hour: "2-digit", minute: "2-digit" });
   $("cday").innerHTML = "<em>" + d.toLocaleDateString("en-GB", { ...o, day: "numeric", month: "short" }).toUpperCase() + "</em>" + d.toLocaleDateString("en-GB", { ...o, weekday: "long" }).toUpperCase();
 }
-let logoText = "", logoPhase = 0;
+let logoText = "", logoPhase = 0, leftAt = 0;
 function rb(t) { return "hsl(" + Math.round(((t % 1) + 1) % 1 * 360) + ",85%,60%)"; }
 function drawLogo(text) {
   const el = $("logo"); logoText = text;
