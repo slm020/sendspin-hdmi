@@ -57,6 +57,20 @@
   #wtop { position:absolute; left:0; right:0; top:0; padding:14px; display:flex; gap:10px; align-items:center; background:linear-gradient(180deg,#000c,transparent); transition:opacity .4s; }
   #wtop .t { flex:1; font-weight:650; font-size:18px; text-shadow:0 1px 3px #000; }
   #wtop button, #wbar button { background:#ffffff26; }
+  /* same look as the TV overlay: caption bar (title, artist . year, genre), clock, rainbow logo */
+  #cap { position:absolute; left:3%; right:3%; bottom:6px; height:74px; border-radius:12px; background:#120e0be0; box-shadow:0 6px 16px #0008; display:flex; align-items:center; padding:0 22px; pointer-events:none; overflow:hidden; z-index:2; }
+  #cap::before, #cap::after { content:""; position:absolute; top:0; bottom:0; width:6px; background:linear-gradient(180deg,#f44,#fa0,#ee3,#3d6,#2bf,#84f,#f4a); }
+  #cap::before { left:0; } #cap::after { right:0; }
+  #cap .tt { flex:1; min-width:0; } #cap .ti { font-weight:700; font-size:24px; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #cap .ar { font-size:14px; letter-spacing:3px; color:#c8c8c8; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #cap .gn { flex:0 0 auto; padding:0 18px; font-size:14px; letter-spacing:3px; color:#b4b4b4; text-transform:uppercase; text-align:center; line-height:1.15; }
+  #cap .gn i { display:block; font-style:normal; font-size:8px; color:#909090; }
+  #cap .ck { flex:0 0 auto; display:flex; align-items:center; gap:14px; padding-left:16px; }
+  #cap .ck b { font-size:34px; color:#fff; font-variant-numeric:tabular-nums; } #cap .ck u { width:2px; height:36px; background:#ffffffa0; }
+  #cap .ck span { font-size:12px; letter-spacing:2px; color:#c8c8c8; line-height:1.2; } #cap .ck span em { display:block; font-style:normal; font-weight:700; font-size:17px; color:#fff; letter-spacing:1px; }
+  #logo { position:absolute; right:14px; top:4px; text-align:center; font-weight:800; line-height:.95; text-shadow:0 1px 4px #000c; pointer-events:none; z-index:2; }
+  #logo .a { font-size:20px; font-style:italic; display:block; } #logo .b { font-size:46px; display:block; }
+  #wbar { bottom:90px; }
   body.watching header, body.watching main { display:none; }
   #wnote { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:18px; pointer-events:none; }
   #sync { font-variant-numeric:tabular-nums; font-size:14px; color:var(--dim); min-width:88px; text-align:center; }
@@ -93,6 +107,8 @@
   <video id="vid" muted playsinline disablepictureinpicture class="dim" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
   <canvas id="hold"></canvas>
   <div id="wnote"></div>
+  <div id="logo"></div>
+  <div id="cap"><div class="tt"><div class="ti" id="cti"></div><div class="ar" id="car"></div></div><div class="gn" id="cgn"></div><div class="ck" id="cck"><b id="ctime"></b><u></u><span id="cday"></span></div></div>
   <div id="wtop"><div class="t" id="wt"></div><button class="txt" id="wclose" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button></div>
   <div id="wbar"><div class="ctl" style="margin:0">
     <button data-k="prev">⏮</button><button data-k="rw">⏪</button><button data-k="ok">⏯</button>
@@ -116,9 +132,11 @@ const $ = id => document.getElementById(id);
 let now = {}, lib = null, viewGenre = null, toastT = 0;
 
 function split(name) {
-  const base = name.replace(/\.[^.]+$/, "");
-  const i = base.indexOf(" - ");
-  return i > 0 ? { artist: base.slice(0, i), title: base.slice(i + 3) } : { artist: "", title: base };
+  let base = name.replace(/\.[^.]+$/, "").replace(/\s*[\(\[][^\)\]]*(official|video|audio|lyric|hd|hq|4k|remaster|explicit|clean)[^\)\]]*[\)\]]/gi, "").trim();
+  const parts = base.split(" - ").map(x => x.trim());
+  let year = "";
+  if (parts.length >= 3 && /^(19|20)\d\d$/.test(parts[parts.length - 1])) year = parts.pop();
+  return parts.length >= 2 ? { artist: parts[0], title: parts.slice(1).join(" - "), year } : { artist: "", title: parts.join(" - "), year };
 }
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 1800); }
 async function post(url) {
@@ -155,9 +173,15 @@ function drawNow() {
     $("nimg").src = poster(now.item); $("nimg").style.visibility = now.item ? "visible" : "hidden";
     $("nbar").style.width = now.length ? Math.min(100, 100 * soundPos() / now.length) + "%" : "0";
     $("wt").textContent = (s.artist ? s.artist + " – " : "") + s.title;
+    $("cti").textContent = s.title;
+    $("car").textContent = (s.artist || "") + (s.year ? (s.artist ? "  \u00b7  " : "") + s.year : "");
+    $("cgn").innerHTML = now.genre && now.genre !== "All" ? "<i>\u25b2</i>" + now.genre.replace(/</g, "") + "<i>\u25bc</i>" : "";
+    $("cap").style.display = now.caption === false ? "none" : "";
+    $("cck").style.display = now.clock === false ? "none" : "";
+    drawLogo(now.logo || "");
   } else {
     $("nt").textContent = "Nothing playing"; $("na").textContent = "Tap a video to play it";
-    $("nimg").style.visibility = "hidden"; $("nbar").style.width = "0"; $("wt").textContent = "";
+    $("nimg").style.visibility = "hidden"; $("nbar").style.width = "0"; $("wt").textContent = ""; $("cti").textContent = ""; $("car").textContent = ""; $("cgn").textContent = "";
   }
   drawSpeakers();
   $("watchBtn").style.display = now.watch === false ? "none" : "";
@@ -370,6 +394,23 @@ function step() {
   if (Math.abs(rate - V.playbackRate) > 0.002) V.playbackRate = rate;
 }
 
+function tickClock() {
+  const d = new Date(), o = { timeZone: "Europe/London" };
+  $("ctime").textContent = d.toLocaleTimeString("en-GB", { ...o, hour: "2-digit", minute: "2-digit" });
+  $("cday").innerHTML = "<em>" + d.toLocaleDateString("en-GB", { ...o, day: "numeric", month: "short" }).toUpperCase() + "</em>" + d.toLocaleDateString("en-GB", { ...o, weekday: "long" }).toUpperCase();
+}
+let logoText = "", logoPhase = 0;
+function rb(t) { return "hsl(" + Math.round(((t % 1) + 1) % 1 * 360) + ",85%,60%)"; }
+function drawLogo(text) {
+  const el = $("logo"); logoText = text;
+  if (!text) { el.innerHTML = ""; return; }
+  const big = /\sMTV$/i.test(text) && text.length > 4;
+  const parts = big ? [[text.slice(0, -4), "a"], [text.slice(-3), "b"]] : [[text, "b"]];
+  const tot = Math.max(1, text.replace(/ /g, "").length); let i = 0;
+  el.innerHTML = parts.map(([p, c]) => '<span class="' + c + '">' + [...p].map(ch => ch === " " ? " " : '<span style="color:' + rb(logoPhase / 12 + i++ / tot * 0.9) + '">' + ch.replace(/</g, "") + "</span>").join("") + "</span>").join("");
+}
+setInterval(() => { tickClock(); if (logoText && watching) { logoPhase += 1; drawLogo(logoText); } }, 1000);
+tickClock();
 async function openWatch() {
   watching = true; document.body.classList.add("watching"); $("watch").classList.add("open"); showSync(); poke();
   const el = document.documentElement;

@@ -104,6 +104,9 @@ class MusicVideosWeb:
         out = {"t": time.time(), "name": name, "playing": status == "Playing",
                "active": bool(name) and status in ("Playing", "Paused"),
                "genre": self.video.genre if self.video else None,
+               "logo": (self.video.cfg.get("logo_text") or "") if self.video else "",
+               "caption": bool(self.video.cfg.get("caption", True)) if self.video else True,
+               "clock": bool(self.video.cfg.get("clock", True)) if self.video else True,
                "watch": bool(self.jf()[0])}
         if name and out["active"]:
             pos = n.get("position", 0) / 1e6
