@@ -71,10 +71,11 @@
   #logo { position:absolute; right:14px; top:4px; text-align:center; font-weight:800; line-height:.95; text-shadow:0 1px 4px #000c; pointer-events:none; z-index:2; }
   #logo .a { font-size:20px; font-style:italic; display:block; } #logo .b { font-size:46px; display:block; }
   #wbar { bottom:90px; }
-  #wtop { z-index:3; } #wclose { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); height:64px !important; padding:0 30px !important; font-size:20px; }   /* Close in the middle of the screen (only visible while the controls show) */
+  #wtop { z-index:3; } #wclose, #wclose2 { position:fixed; left:50%; transform:translate(-50%,-50%); height:64px !important; padding:0 30px !important; font-size:20px; }   /* two Close buttons: halfway between the top and the play icon, and between it and the bottom */
+  #wclose { top:calc((100vh - 90px) * 0.25); } #wclose2 { top:calc((100vh - 90px) * 0.75); }
   /* Watch controls: first tap shows them, then left third = previous, middle = play/pause, right third = next */
   .zone { position:absolute; top:0; bottom:90px; width:33.34%; z-index:1; display:flex; align-items:center; justify-content:center; transition:opacity .4s; -webkit-tap-highlight-color:transparent; }
-  .zone.l { left:0; } .zone.m { left:33.33%; align-items:flex-end; padding-bottom:12%; } .zone.r { right:0; }
+  .zone.l { left:0; } .zone.m { left:33.33%; } .zone.r { right:0; }
   .zone i { font-style:normal; font-size:56px; color:#fff; text-shadow:0 2px 8px #000a; }
   .zone.l, .zone.r { background:#80808066; }   /* grey left and right panels; the clear middle is the third in between */
   #watch.hide .zone { opacity:0; pointer-events:none; }
@@ -118,7 +119,7 @@
   <div id="logo"></div>
   <div id="cap"><div class="tt"><div class="ti" id="cti"></div><div class="ar" id="car"></div></div><div class="gn" id="cgn"></div><div class="ck" id="cck"><b id="ctime"></b><u></u><span id="cday"></span></div></div>
   <div class="zone l" data-k="prev"><i>⏮</i></div><div class="zone m" data-k="ok"><i>⏯</i></div><div class="zone r" data-k="next"><i>⏭</i></div>
-  <div id="wtop"><div class="t" id="wt"></div><button class="txt" id="wclose" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button></div>
+  <div id="wtop"><div class="t" id="wt"></div><button class="txt" id="wclose" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button><button class="txt" id="wclose2" style="border-radius:12px;height:44px;padding:0 14px">✕ Close</button></div>
   <div id="wbar"><div class="ctl" style="margin:0">
     <button data-k="prev">⏮</button><button data-k="rw">⏪</button><button data-k="ok">⏯</button>
     <button data-k="ff">⏩</button><button data-k="next">⏭</button>
@@ -436,6 +437,7 @@ function closeWatch() {
 }
 $("watchBtn").onclick = openWatch;
 $("wclose").onclick = e => { e.stopPropagation(); closeWatch(); };
+$("wclose2").onclick = e => { e.stopPropagation(); closeWatch(); };
 // tablet screen off / page hidden: end the stream so Jellyfin stops transcoding
 document.addEventListener("visibilitychange", () => { if (document.hidden && loaded) unload(); });
 addEventListener("pagehide", unload);
