@@ -75,7 +75,8 @@
   /* Watch controls: first tap shows them, then left third = previous, middle = play/pause, right third = next */
   .zone { position:absolute; top:0; bottom:90px; width:33.34%; z-index:1; display:flex; align-items:center; justify-content:center; transition:opacity .4s; -webkit-tap-highlight-color:transparent; }
   .zone.l { left:0; } .zone.m { left:33.33%; align-items:flex-end; padding-bottom:12%; } .zone.r { right:0; }
-  .zone i { font-style:normal; font-size:44px; width:96px; height:96px; border-radius:50%; background:#0008; display:flex; align-items:center; justify-content:center; }
+  .zone i { font-style:normal; font-size:56px; color:#fff; text-shadow:0 2px 8px #000a; }
+  .zone.l { background:#2f7bff59; } .zone.m { background:#2bd47a47; } .zone.r { background:#ff8a2b59; }   /* each third tinted so you can see where a tap lands */
   #watch.hide .zone { opacity:0; pointer-events:none; }
   #wbar { display:none !important; }
   body.watching header, body.watching main { display:none; }
