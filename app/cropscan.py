@@ -17,7 +17,7 @@ CROP = re.compile(r"crop=(\d+):(\d+):(\d+):(\d+)")
 def probe(url):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                         "stream=width,height:format=duration", "-of", "json", url],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, errors="replace", timeout=60)
     d = json.loads(r.stdout or "{}")
     s = (d.get("streams") or [{}])[0]
     return int(s.get("width") or 0), int(s.get("height") or 0), float(d.get("format", {}).get("duration") or 0)
@@ -31,7 +31,7 @@ def measure(url):
     for frac in (0.15, 0.35, 0.55, 0.75):
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", f"{dur * frac:.1f}", "-i", url,
                             "-frames:v", "30", "-vf", "cropdetect=limit=24:round=2:reset=0", "-an",
-                            "-f", "null", "-"], capture_output=True, text=True, timeout=120)
+                            "-f", "null", "-"], capture_output=True, text=True, errors="replace", timeout=120)
         m = CROP.findall(r.stderr)
         if not m:
             continue
@@ -55,7 +55,7 @@ def main():
     except Exception:
         done = {}
     import asyncio
-    base, files = asyncio.run(video.Video(conf.load).library())
+    base, files = asyncio.run(video.Video(conf.load).library(video.ALL))
     todo = [f for f in files if f not in done]
     print(f"{len(todo)} to scan of {len(files)}", flush=True)
     for i, f in enumerate(todo, 1):
